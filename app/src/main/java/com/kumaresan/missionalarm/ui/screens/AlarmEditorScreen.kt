@@ -157,21 +157,37 @@ fun AlarmEditorScreen(
             }
         }
     ) { innerPadding ->
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding),
-            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            item(key = "time_wheel") {
-                DrumRollTimePicker(
-                    hour24 = uiState.hour,
-                    minute = uiState.minute,
-                    use24Hour = uiState.use24Hour,
-                    onTimeChanged = { h, m -> viewModel.updateTime(h, m) }
+        if (uiState.isLoading) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "LOADING ALARM...",
+                    style = MissionTypography.SectionLabel,
+                    color = MissionColors.TextSecondary
                 )
             }
+        } else {
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding),
+                contentPadding = PaddingValues(horizontal = 18.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                item(key = "time_wheel") {
+                    DrumRollTimePicker(
+                        hour24 = uiState.hour,
+                        minute = uiState.minute,
+                        use24Hour = uiState.use24Hour,
+                        onHour24Changed = { h -> viewModel.updateHour24(h) },
+                        onMinuteChanged = { m -> viewModel.updateMinute(m) },
+                        onPeriodChanged = { pm -> viewModel.updatePeriod(pm) }
+                    )
+                }
 
             item(key = "repeat_days") {
                 TactileCard(shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
@@ -502,6 +518,7 @@ fun AlarmEditorScreen(
             item(key = "bottom_spacer") {
                 Spacer(modifier = Modifier.height(36.dp))
             }
+        }
         }
     }
 

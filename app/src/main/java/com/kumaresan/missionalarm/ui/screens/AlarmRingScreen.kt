@@ -41,6 +41,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -67,6 +68,7 @@ fun AlarmRingScreen(
     volumePercent: Int,
     use24Hour: Boolean,
     isCompleted: Boolean,
+    completionGreeting: String? = null,
     onInteraction: () -> Unit,
     onAllMissionsCompleted: () -> Unit,
     onFinishActivity: () -> Unit
@@ -243,7 +245,12 @@ fun AlarmRingScreen(
                 Spacer(modifier = Modifier.height(16.dp))
             }
         } else {
-            // Crisp "Good Morning" Completion Celebration State
+            // Dynamic time-aware completion celebration state
+            val fallbackGreeting = rememberSaveable(isCompleted) {
+                AlarmTimeCalculator.completionGreeting(LocalTime.now())
+            }
+            val resolvedGreeting = completionGreeting ?: fallbackGreeting
+
             AnimatedVisibility(
                 visible = true,
                 enter = fadeIn() + scaleIn(initialScale = 0.92f),
@@ -278,18 +285,19 @@ fun AlarmRingScreen(
                         }
                         Spacer(modifier = Modifier.height(22.dp))
                         Text(
-                            text = "GOOD MORNING",
+                            text = resolvedGreeting,
                             style = MissionTypography.ClockCard.copy(
                                 fontSize = 30.sp,
+                                lineHeight = 36.sp,
                                 fontWeight = FontWeight.Black,
-                                letterSpacing = 1.sp
+                                letterSpacing = 0.6.sp
                             ),
                             color = MissionColors.TextPrimary,
                             textAlign = TextAlign.Center
                         )
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
-                            text = "Alarm disarmed • Wake streak logged",
+                            text = "Alarm disarmed • Streak updated",
                             style = MaterialTheme.typography.bodyLarge,
                             color = MissionColors.TextSecondary,
                             textAlign = TextAlign.Center

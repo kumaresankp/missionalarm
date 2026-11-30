@@ -22,10 +22,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,6 +40,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.kumaresan.missionalarm.domain.model.AlarmTimeCalculator
 import com.kumaresan.missionalarm.ui.theme.MissionColors
 import com.kumaresan.missionalarm.ui.theme.MissionTypography
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -56,25 +57,38 @@ fun DrumRollTimePicker(
     hour24: Int,
     minute: Int,
     use24Hour: Boolean,
-    onTimeChanged: (hour24: Int, minute: Int) -> Unit,
+    onHour24Changed: (Int) -> Unit,
+    onMinuteChanged: (Int) -> Unit,
+    onPeriodChanged: (isPm: Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val itemHeight = 56.dp
     val visibleCount = 5
     val wheelHeight = itemHeight * visibleCount
 
-    val isPm = hour24 >= 12
+    val isPm = AlarmTimeCalculator.isPm(hour24)
     val displayedHourValue = if (use24Hour) {
-        hour24
+        hour24.coerceIn(0, 23)
     } else {
-        val h12 = hour24 % 12
-        if (h12 == 0) 12 else h12
+        AlarmTimeCalculator.toHour12(hour24)
     }
 
     val hourOptions = remember(use24Hour) {
         if (use24Hour) (0..23).toList() else (1..12).toList()
     }
     val minuteOptions = remember { (0..59).toList() }
+
+    val currentIsPm by rememberUpdatedState(isPm)
+    val currentUse24Hour by rememberUpdatedState(use24Hour)
+    val currentOnHour24Changed by rememberUpdatedState(onHour24Changed)
+    val currentOnMinuteChanged by rememberUpdatedState(onMinuteChanged)
+    val currentOnPeriodChanged by rememberUpdatedState(onPeriodChanged)
+
+    val (formattedTime, formattedPeriod) = AlarmTimeCalculator.formatTimeParts(
+        hour24 = hour24,
+        minute = minute,
+        use24Hour = use24Hour
+    )
 
     TactileCard(
         modifier = modifier.fillMaxWidth(),
@@ -87,6 +101,30 @@ fun DrumRollTimePicker(
                 .padding(vertical = 16.dp, horizontal = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp, vertical = 2.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "TARGET WAKE TIME",
+                    style = MissionTypography.SectionLabel,
+                    color = MissionColors.TextSecondary
+                )
+                Text(
+                    text = if (formattedPeriod.isEmpty()) formattedTime else "$formattedTime $formattedPeriod",
+                    style = MissionTypography.HardwareBadge.copy(
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold
+                    ),
+                    color = MissionColors.ElectricLime
+                )
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -109,26 +147,23 @@ fun DrumRollTimePicker(
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    NumberDrumWheel(
-                        items = hourOptions,
-                        selectedValue = displayedHourValue,
-                        itemHeight = itemHeight,
-                        visibleCount = visibleCount,
-                        onValueSelected = { pickedHour ->
-                            val newHour24 = if (use24Hour) {
-                                pickedHour
-                            } else {
-                                when {
-                                    pickedHour == 12 && !isPm -> 0
-                                    pickedHour == 12 && isPm -> 12
-                                    isPm -> pickedHour + 12
-                                    else -> pickedHour
+                    key(use24Hour) {
+                        NumberDrumWheel(
+                            items = hourOptions,
+                            selectedValue = displayedHourValue,
+                            itemHeight = itemHeight,
+                            visibleCount = visibleCount,
+                            onValueSelected = { pickedHour ->
+                                val newHour24 = if (currentUse24Hour) {
+                                    pickedHour.coerceIn(0, 23)
+                                } else {
+                                    AlarmTimeCalculator.toHour24(pickedHour, currentIsPm)
                                 }
-                            }
-                            onTimeChanged(newHour24, minute)
-                        },
-                        modifier = Modifier.width(104.dp)
-                    )
+                                currentOnHour24Changed(newHour24)
+                            },
+                            modifier = Modifier.width(104.dp)
+                        )
+                    }
 
                     Text(
                         text = ":",
@@ -139,11 +174,11 @@ fun DrumRollTimePicker(
 
                     NumberDrumWheel(
                         items = minuteOptions,
-                        selectedValue = minute,
+                        selectedValue = minute.coerceIn(0, 59),
                         itemHeight = itemHeight,
                         visibleCount = visibleCount,
                         onValueSelected = { pickedMinute ->
-                            onTimeChanged(hour24, pickedMinute)
+                            currentOnMinuteChanged(pickedMinute.coerceIn(0, 59))
                         },
                         modifier = Modifier.width(104.dp)
                     )
@@ -153,13 +188,8 @@ fun DrumRollTimePicker(
                         AmPmSelectorColumn(
                             isPm = isPm,
                             onSelectPm = { wantPm ->
-                                if (wantPm != isPm) {
-                                    val newHour = if (wantPm) {
-                                        (hour24 % 12) + 12
-                                    } else {
-                                        hour24 % 12
-                                    }
-                                    onTimeChanged(newHour, minute)
+                                if (wantPm != currentIsPm) {
+                                    currentOnPeriodChanged(wantPm)
                                 }
                             }
                         )
@@ -219,40 +249,46 @@ private fun NumberDrumWheel(
 
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = startIndex)
     val flingBehavior = rememberSnapFlingBehavior(lazyListState = listState)
-    var isSyncingFromOutside by remember { mutableStateOf(false) }
+
+    val currentOnValueSelected by rememberUpdatedState(onValueSelected)
+    val currentSelectedValue by rememberUpdatedState(selectedValue)
+    val currentItems by rememberUpdatedState(items)
 
     val centeredIndex by remember {
         derivedStateOf {
             val layoutInfo = listState.layoutInfo
-            val viewportCenter = (layoutInfo.viewportStartOffset + layoutInfo.viewportEndOffset) / 2
-            layoutInfo.visibleItemsInfo.minByOrNull { item ->
-                val itemCenter = item.offset + item.size / 2
-                abs(itemCenter - viewportCenter)
-            }?.index ?: listState.firstVisibleItemIndex
+            if (layoutInfo.visibleItemsInfo.isEmpty()) {
+                listState.firstVisibleItemIndex
+            } else {
+                val viewportCenter = (layoutInfo.viewportStartOffset + layoutInfo.viewportEndOffset) / 2
+                layoutInfo.visibleItemsInfo.minByOrNull { item ->
+                    val itemCenter = item.offset + item.size / 2
+                    abs(itemCenter - viewportCenter)
+                }?.index ?: listState.firstVisibleItemIndex
+            }
         }
     }
 
-    // Sync external value changes only if the wheel is not currently centered on that value
+    // Sync external value changes only when idle and centered value differs
     LaunchedEffect(selectedValue, items) {
-        val currentValue = items[centeredIndex % items.size]
-        if (currentValue != selectedValue && !listState.isScrollInProgress) {
+        val currentCenteredValue = items[centeredIndex % items.size]
+        if (currentCenteredValue != selectedValue && !listState.isScrollInProgress) {
             val targetIdx = middleBase + items.indexOf(selectedValue).coerceAtLeast(0)
-            isSyncingFromOutside = true
             listState.scrollToItem(targetIdx)
-            isSyncingFromOutside = false
         }
     }
 
-    // Haptic tick on every scroll step
+    // Emit scroll-step haptics and selection updates without stale lambda captures
     LaunchedEffect(listState) {
         snapshotFlow { centeredIndex }
             .distinctUntilChanged()
             .drop(1)
             .collect { idx ->
-                if (!isSyncingFromOutside) {
+                val list = currentItems
+                val value = list[idx % list.size]
+                if (value != currentSelectedValue) {
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    val value = items[idx % items.size]
-                    onValueSelected(value)
+                    currentOnValueSelected(value)
                 }
             }
     }

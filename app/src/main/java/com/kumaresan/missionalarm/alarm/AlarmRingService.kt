@@ -93,7 +93,7 @@ class AlarmRingService : Service() {
         val initialNotification = AlarmNotificationHelper.buildRingingNotification(
             context = this,
             alarmId = alarmId,
-            label = "MissionAlarm Active",
+            label = "AlarmDuty Active",
             missionSummary = "Wake-Up Challenge"
         )
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {

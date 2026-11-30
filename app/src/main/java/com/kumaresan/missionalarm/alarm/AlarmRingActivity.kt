@@ -19,14 +19,17 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kumaresan.missionalarm.MissionAlarmApp
 import com.kumaresan.missionalarm.domain.mission.MissionConfig
+import com.kumaresan.missionalarm.domain.model.AlarmTimeCalculator
 import com.kumaresan.missionalarm.ui.screens.AlarmRingScreen
 import com.kumaresan.missionalarm.ui.theme.MissionAlarmTheme
+import java.time.LocalTime
 
 class AlarmRingActivity : ComponentActivity() {
 
     private var ringService: AlarmRingService? = null
     private var isBound = false
     private var isMissionCompleted by mutableStateOf(false)
+    private var completionGreeting by mutableStateOf<String?>(null)
 
     private val serviceConnection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
@@ -43,6 +46,10 @@ class AlarmRingActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (savedInstanceState != null) {
+            isMissionCompleted = savedInstanceState.getBoolean(KEY_MISSION_COMPLETED, false)
+            completionGreeting = savedInstanceState.getString(KEY_COMPLETION_GREETING)
+        }
         configureLockScreenFlags()
         enableEdgeToEdge()
 
@@ -66,11 +73,15 @@ class AlarmRingActivity : ComponentActivity() {
                     volumePercent = activeSession?.currentVolumePercent ?: 100,
                     use24Hour = prefs.use24HourFormat,
                     isCompleted = isMissionCompleted,
+                    completionGreeting = completionGreeting,
                     onInteraction = {
                         ringService?.notifyUserInteraction()
                     },
                     onAllMissionsCompleted = {
-                        isMissionCompleted = true
+                        if (!isMissionCompleted) {
+                            completionGreeting = AlarmTimeCalculator.completionGreeting(LocalTime.now())
+                            isMissionCompleted = true
+                        }
                         if (ringService != null) {
                             ringService?.completeAlarm()
                         } else {
@@ -86,6 +97,12 @@ class AlarmRingActivity : ComponentActivity() {
                 )
             }
         }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(KEY_MISSION_COMPLETED, isMissionCompleted)
+        completionGreeting?.let { outState.putString(KEY_COMPLETION_GREETING, it) }
     }
 
     private fun configureLockScreenFlags() {
@@ -129,5 +146,10 @@ class AlarmRingActivity : ComponentActivity() {
             isBound = false
         }
         super.onDestroy()
+    }
+
+    private companion object {
+        const val KEY_MISSION_COMPLETED = "key_mission_completed"
+        const val KEY_COMPLETION_GREETING = "key_completion_greeting"
     }
 }

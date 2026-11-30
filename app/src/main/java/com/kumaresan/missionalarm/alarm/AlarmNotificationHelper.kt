@@ -56,7 +56,7 @@ object AlarmNotificationHelper {
 
         return NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.mipmap.ic_launcher)
-            .setContentTitle(label.ifBlank { "MissionAlarm Active" })
+            .setContentTitle(label.ifBlank { "AlarmDuty Active" })
             .setContentText("Complete mission to dismiss: $missionSummary")
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setCategory(NotificationCompat.CATEGORY_ALARM)

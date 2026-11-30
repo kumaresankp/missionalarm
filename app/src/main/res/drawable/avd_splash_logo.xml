@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:drawable="@drawable/ic_splash_logo_static">
+    <target
+        android:name="logo_root"
+        android:animation="@animator/splash_logo_intro" />
+    <target
+        android:name="ring_top"
+        android:animation="@animator/splash_ring_trim" />
+    <target
+        android:name="ring_right"
+        android:animation="@animator/splash_ring_trim" />
+    <target
+        android:name="ring_bottom"
+        android:animation="@animator/splash_ring_trim" />
+    <target
+        android:name="ring_left"
+        android:animation="@animator/splash_ring_trim" />
+</animated-vector>

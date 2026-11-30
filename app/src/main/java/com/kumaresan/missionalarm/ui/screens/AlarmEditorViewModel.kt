@@ -71,8 +71,16 @@ class AlarmEditorViewModel(
         }
     }
 
-    fun updateTime(hour: Int, minute: Int) {
-        _uiState.update { it.copy(hour = hour.coerceIn(0, 23), minute = minute.coerceIn(0, 59)) }
+    fun updateHour24(hour24: Int) {
+        _uiState.update { it.copy(hour = hour24.coerceIn(0, 23)) }
+    }
+
+    fun updateMinute(minute: Int) {
+        _uiState.update { it.copy(minute = minute.coerceIn(0, 59)) }
+    }
+
+    fun updatePeriod(isPm: Boolean) {
+        _uiState.update { it.copy(hour = AlarmTimeCalculator.togglePeriod(it.hour, isPm)) }
     }
 
     fun toggleRepeatDay(dayIndex: Int) {

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.AlarmDuty.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/obsidian_canvas</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/avd_splash_logo</item>
+        <item name="windowSplashScreenAnimationDuration">350</item>
+        <item name="postSplashScreenTheme">@style/Theme.AlarmDuty</item>
+    </style>
+</resources>

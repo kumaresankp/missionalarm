@@ -89,18 +89,36 @@ object AlarmTimeCalculator {
         }
     }
 
+    fun isPm(hour24: Int): Boolean = hour24.coerceIn(0, 23) >= 12
+
+    fun toHour12(hour24: Int): Int {
+        val h = hour24.coerceIn(0, 23) % 12
+        return if (h == 0) 12 else h
+    }
+
+    fun toHour24(hour12: Int, isPm: Boolean): Int {
+        val h12 = hour12.coerceIn(1, 12)
+        return when {
+            h12 == 12 && !isPm -> 0
+            h12 == 12 && isPm -> 12
+            isPm -> h12 + 12
+            else -> h12
+        }
+    }
+
+    fun togglePeriod(hour24: Int, wantPm: Boolean): Int {
+        val h12 = toHour12(hour24)
+        return toHour24(h12, wantPm)
+    }
+
     fun formatTimeParts(hour24: Int, minute: Int, use24Hour: Boolean): Pair<String, String> {
         val safeHour = hour24.coerceIn(0, 23)
         val safeMinute = minute.coerceIn(0, 59)
         return if (use24Hour) {
             String.format("%02d:%02d", safeHour, safeMinute) to ""
         } else {
-            val period = if (safeHour < 12) "AM" else "PM"
-            val hour12 = when {
-                safeHour == 0 -> 12
-                safeHour > 12 -> safeHour - 12
-                else -> safeHour
-            }
+            val period = if (isPm(safeHour)) "PM" else "AM"
+            val hour12 = toHour12(safeHour)
             String.format("%02d:%02d", hour12, safeMinute) to period
         }
     }
@@ -118,6 +136,18 @@ object AlarmTimeCalculator {
                 val names = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
                 names.filterIndexed { index, _ -> isDaySelected(bitmask, index) }.joinToString(", ")
             }
+        }
+    }
+
+    /**
+     * Returns a time-aware greeting evaluated at mission completion time.
+     */
+    fun completionGreeting(localTime: LocalTime = LocalTime.now()): String {
+        return when (localTime.hour) {
+            in 5..11 -> "Good Morning!"
+            in 12..16 -> "Good Afternoon!"
+            in 17..20 -> "Good Evening!"
+            else -> "Mission Complete!"
         }
     }
 }

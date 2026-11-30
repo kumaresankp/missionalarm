@@ -1,21 +1,32 @@
 package com.kumaresan.missionalarm.ui.screens
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -35,8 +46,10 @@ import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberSwipeToDismissBoxState
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -44,11 +57,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
@@ -59,6 +80,7 @@ import com.kumaresan.missionalarm.alarm.PermissionHealthState
 import com.kumaresan.missionalarm.alarm.PermissionHelper
 import com.kumaresan.missionalarm.domain.model.Alarm
 import com.kumaresan.missionalarm.domain.model.AlarmTimeCalculator
+import com.kumaresan.missionalarm.ui.components.AlarmDutyLogo
 import com.kumaresan.missionalarm.ui.components.HardwareToggleSwitch
 import com.kumaresan.missionalarm.ui.components.HeroCountdownBanner
 import com.kumaresan.missionalarm.ui.components.MissionBadge
@@ -81,6 +103,13 @@ fun HomeScreen(
     var permissionHealth by remember { mutableStateOf(PermissionHelper.checkHealth(context)) }
     var showPermissionSheet by remember { mutableStateOf(false) }
 
+    LaunchedEffect(uiState.permissionOnboardingSeen, permissionHealth.allHealthy) {
+        if (!uiState.permissionOnboardingSeen && !permissionHealth.allHealthy) {
+            showPermissionSheet = true
+            viewModel.markPermissionOnboardingSeen()
+        }
+    }
+
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
@@ -93,6 +122,7 @@ fun HomeScreen(
 
     Scaffold(
         containerColor = MissionColors.CanvasObsidian,
+        contentWindowInsets = WindowInsets.systemBars.union(WindowInsets.displayCutout),
         floatingActionButton = {
             FloatingActionButton(
                 onClick = onCreateAlarm,
@@ -213,11 +243,15 @@ fun HomeScreen(
         PermissionHealthSheet(
             state = permissionHealth,
             onRefresh = { permissionHealth = PermissionHelper.checkHealth(context) },
-            onDismiss = { showPermissionSheet = false }
+            onDismiss = {
+                showPermissionSheet = false
+                viewModel.markPermissionOnboardingSeen()
+            }
         )
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun DashboardHeader(
     streakCount: Int,
@@ -226,130 +260,307 @@ private fun DashboardHeader(
     onToggle24Hour: () -> Unit,
     onOpenPermissions: () -> Unit
 ) {
-    Row(
+    val density = LocalDensity.current
+    val fontScale = density.fontScale
+
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 4.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
+            .padding(vertical = 4.dp)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            // Subtle geometric industrial brand mark
-            Canvas(modifier = Modifier.size(30.dp)) {
-                val stroke = Stroke(width = 2.2.dp.toPx(), cap = StrokeCap.Round)
-                drawCircle(
-                    color = MissionColors.BorderActive,
-                    radius = size.minDimension * 0.45f,
-                    style = stroke
-                )
-                drawArc(
-                    color = MissionColors.ElectricLime,
-                    startAngle = -90f,
-                    sweepAngle = 210f,
-                    useCenter = false,
-                    style = stroke
-                )
-                drawLine(
-                    color = MissionColors.TextPrimary,
-                    start = center,
-                    end = Offset(center.x + size.minDimension * 0.22f, center.y - size.minDimension * 0.18f),
-                    strokeWidth = 2.2.dp.toPx(),
-                    cap = StrokeCap.Round
-                )
-                drawCircle(
-                    color = MissionColors.ElectricLime,
-                    radius = 2.4.dp.toPx(),
-                    center = center
-                )
-            }
-            Spacer(modifier = Modifier.width(10.dp))
-            Column {
-                Text(
-                    text = "MISSION ALARM",
-                    style = MaterialTheme.typography.titleLarge.copy(
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 0.8.sp
-                    ),
-                    color = MissionColors.TextPrimary
-                )
-                Text(
-                    text = "OFFLINE WAKE SYSTEM",
-                    style = MissionTypography.SectionLabel.copy(fontSize = 9.sp),
-                    color = MissionColors.TextMuted
-                )
-            }
+        val availableWidthDp = maxWidth.value
+        val useTwoRow = shouldUseTwoRowHeader(
+            availableWidthDp = availableWidthDp,
+            fontScale = fontScale,
+            streakCount = streakCount
+        )
+        val isCompactSingleRow = !useTwoRow && maxWidth < 350.dp
+        val controlSpacing = if (isCompactSingleRow) 6.dp else 8.dp
+        val logoSize = if (isCompactSingleRow) 28.dp else 30.dp
+        val logoGap = if (isCompactSingleRow) 8.dp else 10.dp
+        val titleFontSize = when {
+            useTwoRow -> 18.sp
+            maxWidth < 350.dp -> 16.sp
+            maxWidth < 370.dp -> 17.sp
+            else -> 18.sp
+        }
+        val subtitleFontSize = if (isCompactSingleRow) 8.5.sp else 9.sp
+        val pillHeight = with(density) {
+            (20.dp + 14.sp.toDp()).coerceAtLeast(34.dp)
         }
 
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            // 12H / 24H pill
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(MissionColors.SurfaceElevated)
-                    .border(1.dp, MissionColors.BorderHairline, RoundedCornerShape(12.dp))
-                    .clickable(onClick = onToggle24Hour)
-                    .padding(horizontal = 9.dp, vertical = 6.dp)
+        if (useTwoRow) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text(
-                    text = if (use24Hour) "24H" else "12H",
-                    style = MissionTypography.HardwareBadge,
-                    color = MissionColors.TextSecondary
+                DashboardBranding(
+                    logoSize = logoSize,
+                    logoGap = logoGap,
+                    titleFontSize = titleFontSize,
+                    subtitleFontSize = subtitleFontSize,
+                    modifier = Modifier.fillMaxWidth()
                 )
-            }
-
-            // Permission indicator pill
-            Box(
-                modifier = Modifier
-                    .size(32.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(MissionColors.SurfaceElevated)
-                    .border(
-                        1.dp,
-                        if (permissionHealth.allHealthy) MissionColors.BorderHairline else MissionColors.AmberWarning,
-                        RoundedCornerShape(10.dp)
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    HeaderControls(
+                        streakCount = streakCount,
+                        use24Hour = use24Hour,
+                        permissionHealth = permissionHealth,
+                        pillHeight = pillHeight,
+                        onToggle24Hour = onToggle24Hour,
+                        onOpenPermissions = onOpenPermissions
                     )
-                    .clickable(onClick = onOpenPermissions),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Shield,
-                    contentDescription = "Permission Health",
-                    tint = if (permissionHealth.allHealthy) MissionColors.ElectricLime else MissionColors.AmberWarning,
-                    modifier = Modifier.size(17.dp)
-                )
+                }
             }
-
-            // Wake-up streak pill
+        } else {
             Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(MissionColors.SurfaceElevated)
-                    .border(
-                        1.dp,
-                        if (streakCount > 0) MissionColors.ElectricLime.copy(alpha = 0.4f) else MissionColors.BorderHairline,
-                        RoundedCornerShape(12.dp)
-                    )
-                    .padding(horizontal = 10.dp, vertical = 6.dp)
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(
-                    imageVector = Icons.Rounded.LocalFireDepartment,
-                    contentDescription = "Wake Streak",
-                    tint = if (streakCount > 0) MissionColors.ElectricLime else MissionColors.TextMuted,
-                    modifier = Modifier.size(16.dp)
+                DashboardBranding(
+                    logoSize = logoSize,
+                    logoGap = logoGap,
+                    titleFontSize = titleFontSize,
+                    subtitleFontSize = subtitleFontSize,
+                    modifier = Modifier.weight(1f)
                 )
-                Spacer(modifier = Modifier.width(4.dp))
-                Text(
-                    text = "$streakCount-day",
-                    style = MissionTypography.HardwareBadge.copy(fontWeight = FontWeight.Bold),
-                    color = if (streakCount > 0) MissionColors.TextPrimary else MissionColors.TextSecondary
-                )
+                Spacer(modifier = Modifier.width(10.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(controlSpacing)
+                ) {
+                    HeaderControls(
+                        streakCount = streakCount,
+                        use24Hour = use24Hour,
+                        permissionHealth = permissionHealth,
+                        pillHeight = pillHeight,
+                        onToggle24Hour = onToggle24Hour,
+                        onOpenPermissions = onOpenPermissions
+                    )
+                }
             }
         }
     }
+}
+
+@Composable
+private fun DashboardBranding(
+    logoSize: Dp,
+    logoGap: Dp,
+    titleFontSize: TextUnit,
+    subtitleFontSize: TextUnit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        AlarmDutyLogo(modifier = Modifier.size(logoSize))
+        Spacer(modifier = Modifier.width(logoGap))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = buildAnnotatedString {
+                    withStyle(SpanStyle(color = MissionColors.TextPrimary)) {
+                        append("ALARM")
+                    }
+                    withStyle(SpanStyle(color = MissionColors.ElectricLime)) {
+                        append("DUTY")
+                    }
+                },
+                style = MaterialTheme.typography.titleLarge.copy(
+                    fontSize = titleFontSize,
+                    fontWeight = FontWeight.Black,
+                    letterSpacing = 0.8.sp
+                ),
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = "SOLVE. WAKE. CONQUER.",
+                style = MissionTypography.SectionLabel.copy(
+                    fontSize = subtitleFontSize,
+                    letterSpacing = 0.9.sp
+                ),
+                color = MissionColors.TextSecondary,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Composable
+private fun HeaderControls(
+    streakCount: Int,
+    use24Hour: Boolean,
+    permissionHealth: PermissionHealthState,
+    pillHeight: Dp,
+    onToggle24Hour: () -> Unit,
+    onOpenPermissions: () -> Unit
+) {
+    val safeStreak = streakCount.coerceAtLeast(0)
+    val streakDescription = formatStreakAccessibilityLabel(safeStreak)
+    val timeFormatDescription = if (use24Hour) {
+        "24-hour time format, tap to switch to 12-hour"
+    } else {
+        "12-hour time format, tap to switch to 24-hour"
+    }
+
+    // 12H / 24H pill
+    HeaderControlPill(
+        pillHeight = pillHeight,
+        minPillWidth = 44.dp,
+        borderColor = MissionColors.BorderHairline,
+        contentDescription = timeFormatDescription,
+        onClick = onToggle24Hour
+    ) {
+        Text(
+            text = if (use24Hour) "24H" else "12H",
+            style = MissionTypography.HardwareBadge.copy(fontWeight = FontWeight.Bold),
+            color = MissionColors.TextSecondary,
+            maxLines = 1,
+            softWrap = false
+        )
+    }
+
+    // Permission indicator pill
+    HeaderControlPill(
+        pillHeight = pillHeight,
+        minPillWidth = 42.dp,
+        borderColor = if (permissionHealth.allHealthy) {
+            MissionColors.BorderHairline
+        } else {
+            MissionColors.AmberWarning
+        },
+        contentDescription = if (permissionHealth.allHealthy) {
+            "Permission Health: all permissions granted"
+        } else {
+            "Permission Health: ${permissionHealth.missingCount} setup steps remaining"
+        },
+        onClick = onOpenPermissions
+    ) {
+        Icon(
+            imageVector = Icons.Rounded.Shield,
+            contentDescription = null,
+            tint = if (permissionHealth.allHealthy) {
+                MissionColors.ElectricLime
+            } else {
+                MissionColors.AmberWarning
+            },
+            modifier = Modifier.size(16.dp)
+        )
+    }
+
+    // Wake-up streak badge
+    HeaderControlPill(
+        pillHeight = pillHeight,
+        minPillWidth = 44.dp,
+        borderColor = if (safeStreak > 0) {
+            MissionColors.ElectricLime.copy(alpha = 0.45f)
+        } else {
+            MissionColors.BorderHairline
+        },
+        contentDescription = streakDescription,
+        onClick = null
+    ) {
+        Icon(
+            imageVector = Icons.Rounded.LocalFireDepartment,
+            contentDescription = null,
+            tint = if (safeStreak > 0) MissionColors.ElectricLime else MissionColors.TextMuted,
+            modifier = Modifier.size(15.dp)
+        )
+        Spacer(modifier = Modifier.width(4.dp))
+        Text(
+            text = safeStreak.toString(),
+            style = MissionTypography.HardwareBadge.copy(fontWeight = FontWeight.Bold),
+            color = if (safeStreak > 0) MissionColors.TextPrimary else MissionColors.TextSecondary,
+            maxLines = 1,
+            softWrap = false
+        )
+    }
+}
+
+@Composable
+private fun HeaderControlPill(
+    pillHeight: Dp,
+    minPillWidth: Dp,
+    borderColor: Color,
+    contentDescription: String,
+    onClick: (() -> Unit)?,
+    content: @Composable RowScope.() -> Unit
+) {
+    val pillShape = RoundedCornerShape(11.dp)
+    val interactionSource = remember { MutableInteractionSource() }
+
+    val containerModifier = if (onClick != null) {
+        Modifier
+            .defaultMinSize(minWidth = minPillWidth, minHeight = 48.dp)
+            .semantics(mergeDescendants = true) {
+                this.contentDescription = contentDescription
+            }
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                role = Role.Button,
+                onClick = onClick
+            )
+    } else {
+        Modifier
+            .defaultMinSize(minWidth = minPillWidth, minHeight = 48.dp)
+            .semantics(mergeDescendants = true) {
+                this.contentDescription = contentDescription
+            }
+    }
+
+    Box(
+        modifier = containerModifier,
+        contentAlignment = Alignment.Center
+    ) {
+        Row(
+            modifier = Modifier
+                .height(pillHeight)
+                .widthIn(min = minPillWidth)
+                .clip(pillShape)
+                .background(MissionColors.SurfaceElevated)
+                .then(
+                    if (onClick != null) {
+                        Modifier.indication(interactionSource, ripple())
+                    } else {
+                        Modifier
+                    }
+                )
+                .border(1.dp, borderColor, pillShape)
+                .padding(horizontal = 9.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
+            content = content
+        )
+    }
+}
+
+internal fun shouldUseTwoRowHeader(
+    availableWidthDp: Float,
+    fontScale: Float,
+    streakCount: Int
+): Boolean {
+    if (fontScale > 1.15f || availableWidthDp < 316f) return true
+    val isCompactSingleRow = availableWidthDp < 350f
+    val controlSpacing = if (isCompactSingleRow) 6f else 8f
+    val brandingWidth = if (isCompactSingleRow) 158f else 174f
+    val streakDigits = streakCount.coerceAtLeast(0).toString().length
+    val controlsWidth = 44f + 42f + (36f + streakDigits * 8f) + (controlSpacing * 2f)
+    return (brandingWidth + 10f + controlsWidth) > availableWidthDp
+}
+
+internal fun formatStreakAccessibilityLabel(streakCount: Int): String {
+    val safeCount = streakCount.coerceAtLeast(0)
+    return if (safeCount == 1) "1-day wake streak" else "$safeCount-day wake streak"
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

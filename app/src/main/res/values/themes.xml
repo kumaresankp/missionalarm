@@ -1,12 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.MissionAlarm" parent="android:Theme.Material.NoActionBar">
+    <style name="Theme.AlarmDuty" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/obsidian_canvas</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
     </style>
 
-    <style name="Theme.MissionAlarm.Ringing" parent="Theme.MissionAlarm">
+    <style name="Theme.AlarmDuty.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/obsidian_canvas</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_splash_logo_static</item>
+        <item name="postSplashScreenTheme">@style/Theme.AlarmDuty</item>
+    </style>
+
+    <style name="Theme.AlarmDuty.Ringing" parent="Theme.AlarmDuty">
         <item name="android:windowShowWallpaper">false</item>
     </style>
 </resources>
