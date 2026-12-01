@@ -3,33 +3,42 @@ package com.kumaresan.missionalarm.alarm
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.os.PowerManager
 import androidx.core.content.ContextCompat
+import java.time.Instant
+import java.time.ZoneId
 
 class AlarmReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action != ACTION_FIRE_ALARM && intent.action != null) return
-        val alarmId = intent.getLongExtra(AlarmScheduler.EXTRA_ALARM_ID, -1L)
-        if (alarmId <= 0L) return
-
-        // Acquire a brief wake lock until AlarmRingService initializes its own WakeLock.
-        val powerManager = context.getSystemService(Context.POWER_SERVICE) as PowerManager
-        val handoffWakeLock = powerManager.newWakeLock(
-            PowerManager.PARTIAL_WAKE_LOCK,
-            "MissionAlarm::ReceiverHandoff"
-        ).apply {
-            acquire(15_000L)
+        if (intent.action != ACTION_FIRE_ALARM && intent.action != null) {
+            AlarmDutyLog.w("Ignored broadcast with unexpected action=${intent.action}")
+            return
         }
+        val alarmId = intent.getLongExtra(AlarmScheduler.EXTRA_ALARM_ID, -1L)
+        if (alarmId <= 0L) {
+            AlarmDutyLog.e("Alarm broadcast received without valid alarmId (extra=$alarmId)")
+            return
+        }
+
+        val nowMillis = System.currentTimeMillis()
+        val actualTriggerTime = Instant.ofEpochMilli(nowMillis).atZone(ZoneId.systemDefault())
+        AlarmDutyLog.i(
+            "Alarm broadcast received: alarmId=$alarmId, actualTime=$actualTriggerTime ($nowMillis), action=${intent.action}"
+        )
+
+        // Hold handoff WakeLock across asynchronous foreground service launch;
+        // AlarmRingService releases it once its own WakeLock is acquired.
+        AlarmWakeLock.acquireHandoff(context)
 
         val serviceIntent = Intent(context, AlarmRingService::class.java).apply {
             action = AlarmRingService.ACTION_START_RINGING
             putExtra(AlarmScheduler.EXTRA_ALARM_ID, alarmId)
         }
-        ContextCompat.startForegroundService(context, serviceIntent)
-
-        if (handoffWakeLock.isHeld) {
-            handoffWakeLock.release()
+        try {
+            ContextCompat.startForegroundService(context, serviceIntent)
+        } catch (t: Throwable) {
+            AlarmDutyLog.e("Failed to start AlarmRingService from AlarmReceiver for alarmId=$alarmId", t)
+            AlarmWakeLock.releaseHandoff()
         }
     }
 

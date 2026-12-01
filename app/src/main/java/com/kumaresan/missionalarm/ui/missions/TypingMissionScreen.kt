@@ -4,12 +4,11 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -21,11 +20,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -35,7 +30,9 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalTextToolbar
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.TextToolbar
 import androidx.compose.ui.platform.TextToolbarStatus
 import androidx.compose.ui.text.SpanStyle
@@ -52,33 +49,12 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.kumaresan.missionalarm.domain.mission.MissionConfig
 import com.kumaresan.missionalarm.domain.mission.TypingMode
 import com.kumaresan.missionalarm.ui.components.TactileCard
 import com.kumaresan.missionalarm.ui.theme.MissionColors
 import com.kumaresan.missionalarm.ui.theme.MissionTypography
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
-import kotlin.random.Random
-
-private val MOTIVATIONAL_PHRASES = listOf(
-    "I am awake and ready to win today",
-    "Focus starts the second I get up",
-    "Discipline beats comfort every morning",
-    "Rise early and own the entire day",
-    "Clear mind strong start zero snooze"
-)
-
-private const val ALPHANUMERIC_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789"
-
-private fun generateTargetText(mode: TypingMode): String = when (mode) {
-    TypingMode.ALPHANUMERIC -> buildString {
-        repeat(8) {
-            append(ALPHANUMERIC_CHARS[Random.nextInt(ALPHANUMERIC_CHARS.length)])
-        }
-    }
-    TypingMode.MOTIVATIONAL -> MOTIVATIONAL_PHRASES[Random.nextInt(MOTIVATIONAL_PHRASES.size)]
-}
 
 /**
  * No-op TextToolbar that disables copy, cut, paste, and select-all floating menus.
@@ -98,37 +74,30 @@ private object DisabledTextToolbar : TextToolbar {
 
 @Composable
 fun TypingMissionScreen(
-    config: MissionConfig.TypingMission,
-    onInteraction: () -> Unit,
-    onProgressChanged: (typedChars: Int, totalChars: Int) -> Unit,
-    onCompleted: () -> Unit,
+    state: MissionSlotState.TypingState,
+    onInputChanged: (String) -> Boolean,
+    onDonePressed: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val targetText = remember(config) { generateTargetText(config.mode) }
-    var textValue by remember(config) { mutableStateOf(TextFieldValue("")) }
-    var pasteBlockedWarning by remember { mutableStateOf(false) }
-
     val focusRequester = remember { FocusRequester() }
     val shakeOffset = remember { Animatable(0f) }
-    val scope = rememberCoroutineScope()
     val haptic = LocalHapticFeedback.current
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val windowInfo = LocalWindowInfo.current
 
-    LaunchedEffect(Unit) {
-        runCatching { focusRequester.requestFocus() }
-    }
-
-    LaunchedEffect(textValue.text, targetText) {
-        val matchingPrefix = textValue.text.commonPrefixWith(targetText).length
-        onProgressChanged(matchingPrefix, targetText.length)
-        if (textValue.text == targetText) {
-            onCompleted()
+    LaunchedEffect(windowInfo.isWindowFocused) {
+        if (windowInfo.isWindowFocused) {
+            delay(150L)
+            runCatching {
+                focusRequester.requestFocus()
+                keyboardController?.show()
+            }
         }
     }
 
-    fun rejectPaste() {
-        pasteBlockedWarning = true
-        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-        scope.launch {
+    LaunchedEffect(state.shakeNonce) {
+        if (state.shakeNonce > 0) {
+            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
             shakeOffset.snapTo(0f)
             listOf(-14f, 14f, -10f, 10f, 0f).forEach { target ->
                 shakeOffset.animateTo(target, tween(36))
@@ -136,9 +105,14 @@ fun TypingMissionScreen(
         }
     }
 
+    val textFieldValue = TextFieldValue(
+        text = state.typedText,
+        selection = TextRange(state.typedText.length)
+    )
+
     val highlightedTarget = buildAnnotatedString {
-        val current = textValue.text
-        targetText.forEachIndexed { index, ch ->
+        val current = state.typedText
+        state.targetText.forEachIndexed { index, ch ->
             val color = when {
                 index >= current.length -> MissionColors.TextPrimary
                 current[index] == ch -> MissionColors.ElectricLime
@@ -155,7 +129,7 @@ fun TypingMissionScreen(
             .fillMaxWidth()
             .offset { IntOffset(shakeOffset.value.roundToInt(), 0) },
         isActive = true,
-        accentGlowColor = if (pasteBlockedWarning) MissionColors.SignalRed else MissionColors.ElectricLime,
+        accentGlowColor = if (state.pasteBlockedWarning) MissionColors.SignalRed else MissionColors.ElectricLime,
         shape = RoundedCornerShape(24.dp)
     ) {
         Column(
@@ -165,7 +139,7 @@ fun TypingMissionScreen(
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Text(
-                text = "EXACT RETYPE • ${config.mode.label.uppercase()}",
+                text = "EXACT RETYPE • ${state.mode.label.uppercase()}",
                 style = MissionTypography.SectionLabel,
                 color = MissionColors.TextSecondary
             )
@@ -180,7 +154,7 @@ fun TypingMissionScreen(
             ) {
                 Text(
                     text = highlightedTarget,
-                    style = if (config.mode == TypingMode.ALPHANUMERIC) {
+                    style = if (state.mode == TypingMode.ALPHANUMERIC) {
                         MaterialTheme.typography.headlineMedium.copy(
                             fontFamily = FontFamily.Monospace,
                             letterSpacing = 3.sp,
@@ -197,26 +171,15 @@ fun TypingMissionScreen(
 
             CompositionLocalProvider(LocalTextToolbar provides DisabledTextToolbar) {
                 BasicTextField(
-                    value = textValue,
+                    value = textFieldValue,
                     onValueChange = { incoming ->
-                        onInteraction()
-                        val delta = incoming.text.length - textValue.text.length
-                        // Block multi-character paste injections
-                        if (delta > 1) {
-                            rejectPaste()
-                            return@BasicTextField
-                        }
-                        pasteBlockedWarning = false
-                        // Collapse selection to end to prevent text selection handles
-                        textValue = incoming.copy(
-                            selection = TextRange(incoming.text.length)
-                        )
+                        onInputChanged(incoming.text)
                     },
-                    singleLine = config.mode == TypingMode.ALPHANUMERIC,
+                    singleLine = state.mode == TypingMode.ALPHANUMERIC,
                     cursorBrush = SolidColor(MissionColors.ElectricLime),
                     textStyle = MaterialTheme.typography.titleLarge.copy(
                         color = MissionColors.TextPrimary,
-                        fontFamily = if (config.mode == TypingMode.ALPHANUMERIC) {
+                        fontFamily = if (state.mode == TypingMode.ALPHANUMERIC) {
                             FontFamily.Monospace
                         } else {
                             FontFamily.SansSerif
@@ -229,9 +192,7 @@ fun TypingMissionScreen(
                         imeAction = ImeAction.Done
                     ),
                     keyboardActions = KeyboardActions(
-                        onDone = {
-                            if (textValue.text == targetText) onCompleted()
-                        }
+                        onDone = { onDonePressed() }
                     ),
                     visualTransformation = VisualTransformation.None,
                     modifier = Modifier
@@ -245,13 +206,23 @@ fun TypingMissionScreen(
                                 .background(MissionColors.SurfaceElevatedHigh)
                                 .border(
                                     1.5.dp,
-                                    if (pasteBlockedWarning) MissionColors.SignalRed else MissionColors.ElectricLime.copy(alpha = 0.6f),
+                                    if (state.pasteBlockedWarning) {
+                                        MissionColors.SignalRed
+                                    } else {
+                                        MissionColors.ElectricLime.copy(alpha = 0.6f)
+                                    },
                                     RoundedCornerShape(16.dp)
                                 )
+                                .clickable {
+                                    runCatching {
+                                        focusRequester.requestFocus()
+                                        keyboardController?.show()
+                                    }
+                                }
                                 .padding(horizontal = 16.dp, vertical = 16.dp),
                             contentAlignment = Alignment.CenterStart
                         ) {
-                            if (textValue.text.isEmpty()) {
+                            if (state.typedText.isEmpty()) {
                                 Text(
                                     text = "Type exact characters above (paste disabled)",
                                     style = MaterialTheme.typography.bodyMedium,
@@ -264,16 +235,16 @@ fun TypingMissionScreen(
                 )
             }
 
-            if (pasteBlockedWarning) {
+            if (state.pasteBlockedWarning) {
                 Text(
                     text = "COPY / PASTE IS LOCKED DURING MISSION",
                     style = MissionTypography.HardwareBadge,
                     color = MissionColors.SignalRed
                 )
             } else {
-                val matched = textValue.text.commonPrefixWith(targetText).length
+                val matched = state.typedText.commonPrefixWith(state.targetText).length
                 Text(
-                    text = "$matched / ${targetText.length} MATCHED",
+                    text = "$matched / ${state.targetText.length} MATCHED",
                     style = MissionTypography.HardwareBadge,
                     color = MissionColors.TextSecondary
                 )

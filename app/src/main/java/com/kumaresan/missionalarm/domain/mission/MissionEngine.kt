@@ -93,4 +93,23 @@ object MissionEngine {
 
     fun createDefaultByKey(key: String): MissionConfig =
         descriptors[key]?.createDefault() ?: MissionConfig.MathMission()
+
+    fun sanitize(config: MissionConfig): MissionConfig = when (config) {
+        is MissionConfig.MathMission -> config.copy(
+            problemCount = config.problemCount.coerceIn(3, 5)
+        )
+        is MissionConfig.MemoryGridMission -> config.copy(
+            gridSize = config.gridSize.coerceIn(3, 4),
+            roundCount = config.roundCount.coerceIn(2, 3)
+        )
+        is MissionConfig.TypingMission -> config
+        is MissionConfig.StroopMission -> config.copy(
+            roundCount = config.roundCount.coerceIn(5, 8)
+        )
+    }
+
+    fun sanitizeChain(missions: List<MissionConfig>): List<MissionConfig> {
+        if (missions.isEmpty()) return listOf(MissionConfig.MathMission())
+        return missions.take(2).map(::sanitize)
+    }
 }

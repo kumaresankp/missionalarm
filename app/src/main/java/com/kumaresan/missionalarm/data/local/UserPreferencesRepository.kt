@@ -13,7 +13,8 @@ private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(na
 
 data class UserPreferences(
     val use24HourFormat: Boolean = false,
-    val permissionBannerDismissed: Boolean = false
+    val permissionBannerDismissed: Boolean = false,
+    val autostartAcknowledged: Boolean = false
 )
 
 class UserPreferencesRepository(private val context: Context) {
@@ -21,12 +22,14 @@ class UserPreferencesRepository(private val context: Context) {
     private object Keys {
         val USE_24_HOUR = booleanPreferencesKey("use_24_hour")
         val PERMISSION_BANNER_DISMISSED = booleanPreferencesKey("permission_banner_dismissed")
+        val AUTOSTART_ACKNOWLEDGED = booleanPreferencesKey("autostart_acknowledged")
     }
 
     val preferencesFlow: Flow<UserPreferences> = context.dataStore.data.map { prefs ->
         UserPreferences(
             use24HourFormat = prefs[Keys.USE_24_HOUR] ?: false,
-            permissionBannerDismissed = prefs[Keys.PERMISSION_BANNER_DISMISSED] ?: false
+            permissionBannerDismissed = prefs[Keys.PERMISSION_BANNER_DISMISSED] ?: false,
+            autostartAcknowledged = prefs[Keys.AUTOSTART_ACKNOWLEDGED] ?: false
         )
     }
 
@@ -39,6 +42,12 @@ class UserPreferencesRepository(private val context: Context) {
     suspend fun setPermissionBannerDismissed(dismissed: Boolean) {
         context.dataStore.edit { prefs ->
             prefs[Keys.PERMISSION_BANNER_DISMISSED] = dismissed
+        }
+    }
+    
+    suspend fun setAutostartAcknowledged(acknowledged: Boolean) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.AUTOSTART_ACKNOWLEDGED] = acknowledged
         }
     }
 }

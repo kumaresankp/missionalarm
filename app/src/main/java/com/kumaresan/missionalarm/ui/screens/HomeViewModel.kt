@@ -20,6 +20,7 @@ data class HomeUiState(
     val streakCount: Int = 0,
     val use24Hour: Boolean = false,
     val permissionOnboardingSeen: Boolean = true,
+    val autostartAcknowledged: Boolean = false,
     val nowMillis: Long = System.currentTimeMillis(),
     val nextAlarm: Pair<Alarm, Long>? = null
 )
@@ -51,6 +52,7 @@ class HomeViewModel(
             streakCount = streak,
             use24Hour = prefs.use24HourFormat,
             permissionOnboardingSeen = prefs.permissionBannerDismissed,
+            autostartAcknowledged = prefs.autostartAcknowledged,
             nowMillis = now,
             nextAlarm = AlarmTimeCalculator.findSoonestTrigger(alarms, now)
         )
@@ -83,6 +85,12 @@ class HomeViewModel(
     fun markPermissionOnboardingSeen() {
         viewModelScope.launch {
             preferencesRepository.setPermissionBannerDismissed(true)
+        }
+    }
+
+    fun markAutostartAcknowledged() {
+        viewModelScope.launch {
+            preferencesRepository.setAutostartAcknowledged(true)
         }
     }
 

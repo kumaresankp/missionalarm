@@ -32,13 +32,15 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.WarningAmber
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -50,37 +52,33 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.kumaresan.missionalarm.domain.mission.MissionConfig
 import com.kumaresan.missionalarm.domain.model.AlarmTimeCalculator
 import com.kumaresan.missionalarm.ui.components.TactileCard
+import com.kumaresan.missionalarm.ui.missions.MissionChainController
 import com.kumaresan.missionalarm.ui.missions.MissionChainHost
 import com.kumaresan.missionalarm.ui.theme.MissionColors
 import com.kumaresan.missionalarm.ui.theme.MissionTypography
 import kotlinx.coroutines.delay
 import java.time.LocalTime
+import java.util.Locale
 
 @Composable
 fun AlarmRingScreen(
-    label: String,
-    missions: List<MissionConfig>,
-    smartDuckingEnabled: Boolean,
-    isDucked: Boolean,
-    volumePercent: Int,
+    uiState: AlarmRingUiState,
+    missionController: MissionChainController,
     use24Hour: Boolean,
-    isCompleted: Boolean,
-    completionGreeting: String? = null,
-    onInteraction: () -> Unit,
-    onAllMissionsCompleted: () -> Unit,
+    onRetryMission: () -> Unit,
+    onSwitchToFallbackMission: () -> Unit,
+    onEmergencyDismiss: () -> Unit,
     onFinishActivity: () -> Unit
 ) {
-    // Block system back navigation until all missions are solved
+    val isCompleted = uiState.isCompleted
+    var showEmergencyConfirm by rememberSaveable { mutableStateOf(false) }
+
+    // Block system back navigation until all missions are solved or dismissed
     BackHandler(enabled = !isCompleted) {}
 
     var currentTime by remember { mutableStateOf(LocalTime.now()) }
-    var missionIndex by remember { mutableIntStateOf(0) }
-    var missionTotal by remember { mutableIntStateOf(missions.size.coerceAtLeast(1)) }
-    var stepDone by remember { mutableIntStateOf(0) }
-    var stepTotal by remember { mutableIntStateOf(1) }
 
     LaunchedEffect(Unit) {
         while (true) {
@@ -91,6 +89,7 @@ fun AlarmRingScreen(
 
     LaunchedEffect(isCompleted) {
         if (isCompleted) {
+            showEmergencyConfirm = false
             delay(2_200L)
             onFinishActivity()
         }
@@ -101,7 +100,7 @@ fun AlarmRingScreen(
         currentTime.minute,
         use24Hour
     )
-    val secondsText = String.format(":%02d", currentTime.second)
+    val secondsText = String.format(Locale.US, ":%02d", currentTime.second)
 
     val pulseTransition = rememberInfiniteTransition(label = "duckPulse")
     val pulseAlpha by pulseTransition.animateFloat(
@@ -137,7 +136,7 @@ fun AlarmRingScreen(
                     ) {
                         Column {
                             Text(
-                                text = label.uppercase(),
+                                text = uiState.label.uppercase(),
                                 style = MissionTypography.SectionLabel,
                                 color = MissionColors.SignalRed
                             )
@@ -165,9 +164,8 @@ fun AlarmRingScreen(
                             }
                         }
 
-                        // Smart Audio Ducking Pulsing Indicator Badge
                         val badgeColor = when {
-                            smartDuckingEnabled && isDucked -> MissionColors.ElectricLime
+                            uiState.smartDuckingEnabled && uiState.isDucked -> MissionColors.ElectricLime
                             else -> MissionColors.SignalRed
                         }
                         Row(
@@ -183,14 +181,14 @@ fun AlarmRingScreen(
                                 .padding(horizontal = 10.dp, vertical = 7.dp)
                         ) {
                             Icon(
-                                imageVector = if (isDucked) Icons.Rounded.GraphicEq else Icons.AutoMirrored.Rounded.VolumeUp,
+                                imageVector = if (uiState.isDucked) Icons.Rounded.GraphicEq else Icons.AutoMirrored.Rounded.VolumeUp,
                                 contentDescription = null,
                                 tint = badgeColor.copy(alpha = pulseAlpha),
                                 modifier = Modifier.size(16.dp)
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = if (isDucked) "DUCKED 25%" else "VOL $volumePercent%",
+                                text = if (uiState.isDucked) "DUCKED 25%" else "VOL ${uiState.volumePercent}%",
                                 style = MissionTypography.HardwareBadge.copy(fontWeight = FontWeight.Bold),
                                 color = badgeColor
                             )
@@ -198,6 +196,7 @@ fun AlarmRingScreen(
                     }
 
                     // Mission Progress Strip
+                    val chain = uiState.missionChain
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -209,19 +208,66 @@ fun AlarmRingScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Mission ${missionIndex + 1} of $missionTotal • $stepDone/$stepTotal Solved",
+                            text = "Mission ${chain.currentMissionIndex + 1} of ${chain.totalMissions} • ${chain.currentStepDone}/${chain.currentStepTotal} Solved",
                             style = MissionTypography.HardwareBadge.copy(
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold
                             ),
                             color = MissionColors.TextPrimary
                         )
-                        if (smartDuckingEnabled) {
+                        if (uiState.smartDuckingEnabled) {
                             Text(
-                                text = if (isDucked) "AUDIO DUCKED" else "4S IDLE = 100%",
+                                text = if (uiState.isDucked) "AUDIO DUCKED" else "4S IDLE = 100%",
                                 style = MissionTypography.SectionLabel,
-                                color = if (isDucked) MissionColors.ElectricLime else MissionColors.TextSecondary
+                                color = if (uiState.isDucked) MissionColors.ElectricLime else MissionColors.TextSecondary
                             )
+                        }
+                    }
+
+                    val warning = uiState.missionChain.initializationError ?: uiState.sessionWarning
+                    if (warning != null) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(MissionColors.AmberWarning.copy(alpha = 0.12f))
+                                .border(1.dp, MissionColors.AmberWarning.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.WarningAmber,
+                                contentDescription = null,
+                                tint = MissionColors.AmberWarning,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text(
+                                text = warning,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MissionColors.TextPrimary,
+                                modifier = Modifier.weight(1f)
+                            )
+                            if (uiState.missionChain.initializationError != null) {
+                                Text(
+                                    text = "RETRY",
+                                    style = MissionTypography.HardwareBadge.copy(fontWeight = FontWeight.Bold),
+                                    color = MissionColors.TextPrimary,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .clickable(onClick = onRetryMission)
+                                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                                )
+                                Text(
+                                    text = "FALLBACK",
+                                    style = MissionTypography.HardwareBadge.copy(fontWeight = FontWeight.Bold),
+                                    color = MissionColors.ElectricLime,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .clickable(onClick = onSwitchToFallbackMission)
+                                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                                )
+                            }
                         }
                     }
                 }
@@ -229,27 +275,69 @@ fun AlarmRingScreen(
                 Spacer(modifier = Modifier.height(16.dp))
 
                 // Centered Interactive Mission Canvas
-                MissionChainHost(
-                    missions = missions,
-                    onInteraction = onInteraction,
-                    onProgressChanged = { mIdx, mTotal, done, total ->
-                        missionIndex = mIdx
-                        missionTotal = mTotal
-                        stepDone = done
-                        stepTotal = total
-                    },
-                    onAllMissionsCompleted = onAllMissionsCompleted,
-                    modifier = Modifier.fillMaxWidth()
-                )
+                if (uiState.missionChain.slots.isEmpty()) {
+                    TactileCard(
+                        isActive = true,
+                        shape = RoundedCornerShape(24.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 24.dp, vertical = 40.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Text(
+                                text = "INITIALIZING MISSION...",
+                                style = MissionTypography.SectionLabel,
+                                color = MissionColors.ElectricLime
+                            )
+                            Text(
+                                text = "Loading your configured wake-up challenge",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MissionColors.TextSecondary,
+                                textAlign = TextAlign.Center
+                            )
+                        }
+                    }
+                } else {
+                    MissionChainHost(
+                        chainState = uiState.missionChain,
+                        controller = missionController,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
 
                 Spacer(modifier = Modifier.height(16.dp))
+
+                // Accessible Emergency Dismissal Mechanism
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(MissionColors.SurfaceElevated)
+                        .border(1.dp, MissionColors.BorderHairline, RoundedCornerShape(14.dp))
+                        .clickable { showEmergencyConfirm = true }
+                        .padding(vertical = 12.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "EMERGENCY DISMISS",
+                        style = MissionTypography.HardwareBadge.copy(
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            letterSpacing = 0.8.sp
+                        ),
+                        color = MissionColors.TextSecondary
+                    )
+                }
             }
         } else {
-            // Dynamic time-aware completion celebration state
             val fallbackGreeting = rememberSaveable(isCompleted) {
                 AlarmTimeCalculator.completionGreeting(LocalTime.now())
             }
-            val resolvedGreeting = completionGreeting ?: fallbackGreeting
+            val resolvedGreeting = uiState.completionGreeting ?: fallbackGreeting
 
             AnimatedVisibility(
                 visible = true,
@@ -325,5 +413,49 @@ fun AlarmRingScreen(
                 }
             }
         }
+    }
+
+    if (showEmergencyConfirm && !isCompleted) {
+        AlertDialog(
+            onDismissRequest = { showEmergencyConfirm = false },
+            containerColor = MissionColors.SurfaceElevated,
+            titleContentColor = MissionColors.TextPrimary,
+            textContentColor = MissionColors.TextSecondary,
+            title = {
+                Text(
+                    text = "Emergency Dismiss Alarm?",
+                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)
+                )
+            },
+            text = {
+                Text(
+                    text = "This stops the alarm immediately without completing your wake-up mission or counting toward your streak.",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showEmergencyConfirm = false
+                        onEmergencyDismiss()
+                    }
+                ) {
+                    Text(
+                        text = "STOP ALARM",
+                        color = MissionColors.SignalRed,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showEmergencyConfirm = false }) {
+                    Text(
+                        text = "CONTINUE MISSION",
+                        color = MissionColors.ElectricLime,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            }
+        )
     }
 }

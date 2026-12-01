@@ -103,26 +103,20 @@ class AlarmLogicUnitTest {
 
     @Test
     fun headerLayoutAdaptsAcrossWidthsFontScalesAndStreaks() {
-        // 320dp screen (36dp horizontal padding -> 284dp available) always uses two-row layout
-        listOf(0, 9, 99, 365, 1000).forEach { streak ->
-            assertTrue(shouldUseTwoRowHeader(availableWidthDp = 284f, fontScale = 1.0f, streakCount = streak))
-        }
-
-        // 360dp screen (324dp available) fits 0..99 in single row, adapts to two-row for 365+ or large font
-        assertFalse(shouldUseTwoRowHeader(availableWidthDp = 324f, fontScale = 1.0f, streakCount = 0))
-        assertFalse(shouldUseTwoRowHeader(availableWidthDp = 324f, fontScale = 1.0f, streakCount = 9))
-        assertFalse(shouldUseTwoRowHeader(availableWidthDp = 324f, fontScale = 1.0f, streakCount = 99))
-        assertTrue(shouldUseTwoRowHeader(availableWidthDp = 324f, fontScale = 1.0f, streakCount = 365))
-        assertTrue(shouldUseTwoRowHeader(availableWidthDp = 324f, fontScale = 1.0f, streakCount = 1000))
-        assertTrue(shouldUseTwoRowHeader(availableWidthDp = 324f, fontScale = 1.3f, streakCount = 0))
-
-        // 393dp (357dp available) and 412dp (376dp available) fit 0..1000+ in single row at 1.0x font scale
-        listOf(357f, 376f).forEach { width ->
+        // 320dp, 360dp, and 393dp screens switch to two-row layout so the hamburger + branding + controls never overlap
+        listOf(284f, 324f, 357f).forEach { width ->
             listOf(0, 9, 99, 365, 1000).forEach { streak ->
-                assertFalse(shouldUseTwoRowHeader(availableWidthDp = width, fontScale = 1.0f, streakCount = streak))
+                assertTrue(shouldUseTwoRowHeader(availableWidthDp = width, fontScale = 1.0f, streakCount = streak))
             }
-            assertTrue(shouldUseTwoRowHeader(availableWidthDp = width, fontScale = 1.3f, streakCount = 0))
         }
+
+        // 412dp screen (376dp available) fits 0..9 in single row, adapts to two-row for wider streaks or large font
+        assertFalse(shouldUseTwoRowHeader(availableWidthDp = 376f, fontScale = 1.0f, streakCount = 0))
+        assertFalse(shouldUseTwoRowHeader(availableWidthDp = 376f, fontScale = 1.0f, streakCount = 9))
+        assertTrue(shouldUseTwoRowHeader(availableWidthDp = 376f, fontScale = 1.0f, streakCount = 99))
+        assertTrue(shouldUseTwoRowHeader(availableWidthDp = 376f, fontScale = 1.0f, streakCount = 365))
+        assertTrue(shouldUseTwoRowHeader(availableWidthDp = 376f, fontScale = 1.0f, streakCount = 1000))
+        assertTrue(shouldUseTwoRowHeader(availableWidthDp = 376f, fontScale = 1.3f, streakCount = 0))
     }
 
     @Test

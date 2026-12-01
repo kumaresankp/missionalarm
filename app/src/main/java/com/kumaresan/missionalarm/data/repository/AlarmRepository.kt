@@ -24,6 +24,8 @@ class AlarmRepository(
         calculateConsecutiveStreak(entries.map { it.dateEpochDay }.toSet())
     }
 
+    val wakeStreaksFlow: Flow<List<WakeStreakEntity>> = wakeStreakDao.observeAllStreaks()
+
     suspend fun getAlarmById(id: Long): Alarm? =
         alarmDao.getAlarmById(id)?.toDomain()
 

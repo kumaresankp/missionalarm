@@ -24,9 +24,11 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.ArrowBackIosNew
@@ -42,10 +44,11 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -67,6 +70,7 @@ import com.kumaresan.missionalarm.ui.components.DrumRollTimePicker
 import com.kumaresan.missionalarm.ui.components.HardwareToggleSwitch
 import com.kumaresan.missionalarm.ui.components.TactileCard
 import com.kumaresan.missionalarm.ui.components.missionIconFor
+import com.kumaresan.missionalarm.ui.missions.MissionChainController
 import com.kumaresan.missionalarm.ui.missions.MissionChainHost
 import com.kumaresan.missionalarm.ui.theme.MissionColors
 import com.kumaresan.missionalarm.ui.theme.MissionTypography
@@ -771,11 +775,19 @@ private fun MissionPreviewDialog(
     missions: List<MissionConfig>,
     onDismiss: () -> Unit
 ) {
-    var missionIndex by remember { mutableIntStateOf(0) }
-    var missionTotal by remember { mutableIntStateOf(missions.size.coerceAtLeast(1)) }
-    var stepDone by remember { mutableIntStateOf(0) }
-    var stepTotal by remember { mutableIntStateOf(1) }
+    val scope = rememberCoroutineScope()
     var previewCompleted by remember { mutableStateOf(false) }
+    val previewController = remember {
+        MissionChainController(
+            scope = scope,
+            onInteraction = {},
+            onAllCompleted = { previewCompleted = true }
+        )
+    }
+    LaunchedEffect(missions) {
+        previewController.initializeIfNeeded(sessionId = "preview", missions = missions)
+    }
+    val chainState by previewController.state.collectAsStateWithLifecycle()
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -786,6 +798,7 @@ private fun MissionPreviewDialog(
                 .fillMaxSize()
                 .background(MissionColors.CanvasObsidian)
                 .safeDrawingPadding()
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
@@ -801,7 +814,7 @@ private fun MissionPreviewDialog(
                         color = MissionColors.ElectricLime
                     )
                     Text(
-                        text = "Mission ${missionIndex + 1} of $missionTotal • $stepDone/$stepTotal Solved",
+                        text = "Mission ${chainState.currentMissionIndex + 1} of ${chainState.totalMissions} • ${chainState.currentStepDone}/${chainState.currentStepTotal} Solved",
                         style = MissionTypography.HardwareBadge,
                         color = MissionColors.TextSecondary
                     )
@@ -818,17 +831,8 @@ private fun MissionPreviewDialog(
 
             if (!previewCompleted) {
                 MissionChainHost(
-                    missions = missions,
-                    onInteraction = {},
-                    onProgressChanged = { idx, total, done, sTotal ->
-                        missionIndex = idx
-                        missionTotal = total
-                        stepDone = done
-                        stepTotal = sTotal
-                    },
-                    onAllMissionsCompleted = {
-                        previewCompleted = true
-                    },
+                    chainState = chainState,
+                    controller = previewController,
                     modifier = Modifier.fillMaxWidth()
                 )
             } else {

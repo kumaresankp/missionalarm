@@ -16,144 +16,82 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import com.kumaresan.missionalarm.domain.mission.MissionConfig
+import androidx.compose.ui.unit.sp
 import com.kumaresan.missionalarm.ui.components.TactileCard
 import com.kumaresan.missionalarm.ui.theme.MissionColors
 import com.kumaresan.missionalarm.ui.theme.MissionTypography
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
+import java.util.Locale
 import kotlin.math.roundToInt
-import kotlin.random.Random
-
-private enum class GridPhase {
-    SHOWING_SEQUENCE,
-    AWAITING_INPUT,
-    ERROR_REPLAY
-}
-
-private fun generateTileSequence(totalTiles: Int, length: Int): List<Int> {
-    val result = mutableListOf<Int>()
-    while (result.size < length) {
-        val next = Random.nextInt(totalTiles)
-        if (result.lastOrNull() != next) {
-            result.add(next)
-        }
-    }
-    return result
-}
 
 @Composable
 fun MemoryGridMissionScreen(
-    config: MissionConfig.MemoryGridMission,
-    onInteraction: () -> Unit,
-    onProgressChanged: (completedRounds: Int, totalRounds: Int) -> Unit,
-    onCompleted: () -> Unit,
+    state: MissionSlotState.MemoryGridState,
+    onShowPattern: () -> Unit,
+    onShowAgain: () -> Unit,
+    onTileTap: (Int) -> Boolean?,
     modifier: Modifier = Modifier
 ) {
-    val gridSize = config.gridSize.coerceIn(3, 4)
-    val totalTiles = gridSize * gridSize
-    val totalRounds = config.roundCount.coerceIn(2, 3)
-
-    var currentRound by remember(config) { mutableIntStateOf(0) }
-    var sequence by remember(config) {
-        mutableStateOf(generateTileSequence(totalTiles, length = 4))
-    }
-    var phase by remember(config) { mutableStateOf(GridPhase.SHOWING_SEQUENCE) }
-    var highlightedTile by remember { mutableStateOf<Int?>(null) }
-    var errorTile by remember { mutableStateOf<Int?>(null) }
-    var userStepIndex by remember { mutableIntStateOf(0) }
-    var replayTrigger by remember { mutableIntStateOf(0) }
-
+    val gridSize = state.gridSize.coerceIn(3, 4)
     val shakeOffset = remember { Animatable(0f) }
-    val scope = rememberCoroutineScope()
     val haptic = LocalHapticFeedback.current
 
-    LaunchedEffect(currentRound, totalRounds) {
-        onProgressChanged(currentRound, totalRounds)
-    }
-
-    // Play sequence animation when entering SHOWING_SEQUENCE
-    LaunchedEffect(currentRound, replayTrigger) {
-        phase = GridPhase.SHOWING_SEQUENCE
-        userStepIndex = 0
-        errorTile = null
-        highlightedTile = null
-        delay(450L)
-        for (tile in sequence) {
-            highlightedTile = tile
-            delay(430L)
-            highlightedTile = null
-            delay(180L)
-        }
-        phase = GridPhase.AWAITING_INPUT
-    }
-
-    fun handleTileTap(tileIndex: Int) {
-        if (phase != GridPhase.AWAITING_INPUT) return
-        onInteraction()
-        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-
-        val expected = sequence.getOrNull(userStepIndex)
-        if (tileIndex == expected) {
-            scope.launch {
-                highlightedTile = tileIndex
-                delay(180L)
-                if (highlightedTile == tileIndex) highlightedTile = null
-            }
-            val nextStep = userStepIndex + 1
-            if (nextStep >= sequence.size) {
-                val nextRound = currentRound + 1
-                if (nextRound >= totalRounds) {
-                    onProgressChanged(totalRounds, totalRounds)
-                    onCompleted()
-                } else {
-                    currentRound = nextRound
-                    sequence = generateTileSequence(totalTiles, length = 4 + nextRound)
-                }
-            } else {
-                userStepIndex = nextStep
-            }
-        } else {
-            // Wrong tile -> Signal Red shake and replay current round
-            phase = GridPhase.ERROR_REPLAY
-            errorTile = tileIndex
+    LaunchedEffect(state.shakeNonce) {
+        if (state.shakeNonce > 0) {
             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-            scope.launch {
-                shakeOffset.snapTo(0f)
-                listOf(-18f, 18f, -14f, 14f, -8f, 8f, 0f).forEach { target ->
-                    shakeOffset.animateTo(target, tween(38))
-                }
-                delay(380L)
-                errorTile = null
-                replayTrigger++
+            shakeOffset.snapTo(0f)
+            listOf(-18f, 18f, -14f, 14f, -8f, 8f, 0f).forEach { target ->
+                shakeOffset.animateTo(target, tween(38))
             }
         }
     }
+
+    val isMemorizing = state.phase == MemoryGridPhase.MEMORIZING
+    val isReady = state.phase == MemoryGridPhase.READY
+    val isInputEnabled = state.phase == MemoryGridPhase.RECALL || state.phase == MemoryGridPhase.ERROR
+    val hasError = state.phase == MemoryGridPhase.ERROR || state.feedbackMessage != null
+
+    val countdownFraction = if (isMemorizing && state.memorizeTotalMs > 0L) {
+        (state.memorizeRemainingMs.toFloat() / state.memorizeTotalMs.toFloat()).coerceIn(0f, 1f)
+    } else {
+        0f
+    }
+    val remainingSecondsText = String.format(
+        Locale.US,
+        "%.1fs",
+        (state.memorizeRemainingMs.coerceAtLeast(0L) / 1000f)
+    )
 
     TactileCard(
         modifier = modifier
             .fillMaxWidth()
             .offset { IntOffset(shakeOffset.value.roundToInt(), 0) },
         isActive = true,
-        accentGlowColor = if (phase == GridPhase.ERROR_REPLAY) MissionColors.SignalRed else MissionColors.ElectricLime,
+        accentGlowColor = if (hasError) MissionColors.SignalRed else MissionColors.ElectricLime,
         shape = RoundedCornerShape(24.dp)
     ) {
         Column(
@@ -163,31 +101,64 @@ fun MemoryGridMissionScreen(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
-                text = "ROUND ${currentRound + 1} OF $totalRounds • ${gridSize}×${gridSize} MATRIX",
+                text = "ROUND ${(state.currentRound + 1).coerceAtMost(state.totalRounds)} OF ${state.totalRounds} • ${gridSize}×${gridSize} MATRIX",
                 style = MissionTypography.SectionLabel,
-                color = when (phase) {
-                    GridPhase.ERROR_REPLAY -> MissionColors.SignalRed
-                    GridPhase.SHOWING_SEQUENCE -> MissionColors.ElectricLime
-                    GridPhase.AWAITING_INPUT -> MissionColors.TextSecondary
+                color = when {
+                    hasError -> MissionColors.SignalRed
+                    isMemorizing -> MissionColors.ElectricLime
+                    else -> MissionColors.TextSecondary
                 }
             )
             Spacer(modifier = Modifier.height(6.dp))
+
+            val statusHeadline = when {
+                isReady -> "Ready to memorize?"
+                isMemorizing -> "MEMORIZE PATTERN (${state.pattern.size} TILES) • $remainingSecondsText"
+                state.feedbackMessage != null -> state.feedbackMessage
+                else -> "TAP IN ORDER (${state.selectedTiles.size}/${state.pattern.size})"
+            }
             Text(
-                text = when (phase) {
-                    GridPhase.SHOWING_SEQUENCE -> "OBSERVE SEQUENCE (${sequence.size} TILES)"
-                    GridPhase.AWAITING_INPUT -> "TAP IN ORDER (${userStepIndex}/${sequence.size})"
-                    GridPhase.ERROR_REPLAY -> "WRONG TILE — REPLAYING ROUND"
+                text = statusHeadline,
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.4.sp
+                ),
+                color = when {
+                    hasError -> MissionColors.SignalRed
+                    isReady -> MissionColors.TextPrimary
+                    isMemorizing -> MissionColors.ElectricLime
+                    else -> MissionColors.ElectricLime
                 },
-                style = MissionTypography.HardwareBadge,
-                color = when (phase) {
-                    GridPhase.ERROR_REPLAY -> MissionColors.SignalRed
-                    GridPhase.SHOWING_SEQUENCE -> MissionColors.TextPrimary
-                    GridPhase.AWAITING_INPUT -> MissionColors.ElectricLime
-                }
+                textAlign = TextAlign.Center
             )
 
-            Spacer(modifier = Modifier.height(20.dp))
+            Spacer(modifier = Modifier.height(10.dp))
 
+            // Visible memorization countdown progress indicator
+            if (isMemorizing) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(6.dp)
+                        .clip(CircleShape)
+                        .background(MissionColors.CanvasObsidian)
+                        .border(1.dp, MissionColors.BorderHairline, CircleShape)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(countdownFraction)
+                            .height(6.dp)
+                            .clip(CircleShape)
+                            .background(MissionColors.ElectricLime)
+                    )
+                }
+            } else {
+                Spacer(modifier = Modifier.height(6.dp))
+            }
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            // Memory Tile Grid
             Column(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier.fillMaxWidth()
@@ -199,12 +170,14 @@ fun MemoryGridMissionScreen(
                     ) {
                         for (col in 0 until gridSize) {
                             val idx = row * gridSize + col
-                            val isLit = highlightedTile == idx
-                            val isWrong = errorTile == idx
+                            val isLit = !isReady && state.highlightedTile == idx
+                            val isWrong = state.errorTile == idx
+                            val isSelected = isInputEnabled && idx in state.selectedTiles
                             val tileColor by animateColorAsState(
                                 targetValue = when {
                                     isWrong -> MissionColors.SignalRed
                                     isLit -> MissionColors.ElectricLime
+                                    isSelected -> MissionColors.ElectricLimeGlow
                                     else -> MissionColors.CanvasObsidian
                                 },
                                 animationSpec = tween(durationMillis = 120),
@@ -234,15 +207,109 @@ fun MemoryGridMissionScreen(
                                         when {
                                             isWrong -> MissionColors.SignalRed
                                             isLit -> MissionColors.ElectricLime
+                                            isSelected -> MissionColors.ElectricLime.copy(alpha = 0.65f)
                                             else -> MissionColors.BorderActive
                                         },
                                         RoundedCornerShape(16.dp)
                                     )
-                                    .clickable(enabled = phase == GridPhase.AWAITING_INPUT) {
-                                        handleTileTap(idx)
-                                    }
-                            )
+                                    .clickable(enabled = isInputEnabled) {
+                                        val hit = onTileTap(idx)
+                                        if (hit == true) {
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        }
+                                    },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (isSelected && !isLit && !isWrong) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(8.dp)
+                                            .clip(CircleShape)
+                                            .background(MissionColors.ElectricLime)
+                                    )
+                                }
+                            }
                         }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(18.dp))
+
+            if (isReady) {
+                // Prominent electric-lime Show Pattern button on initial ready state
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(56.dp)
+                        .shadow(
+                            elevation = 10.dp,
+                            shape = RoundedCornerShape(16.dp),
+                            ambientColor = MissionColors.ElectricLime,
+                            spotColor = MissionColors.ElectricLime
+                        )
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(MissionColors.ElectricLime)
+                        .clickable {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onShowPattern()
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Rounded.PlayArrow,
+                            contentDescription = null,
+                            tint = MissionColors.CanvasObsidian,
+                            modifier = Modifier.size(22.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Show Pattern",
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 0.6.sp
+                            ),
+                            color = MissionColors.CanvasObsidian
+                        )
+                    }
+                }
+            } else {
+                // Secondary "Show Again" button below the grid (disabled during active pattern playback)
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(52.dp)
+                        .alpha(if (isMemorizing) 0.45f else 1f)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(MissionColors.CanvasObsidian)
+                        .border(
+                            1.dp,
+                            if (isMemorizing) MissionColors.BorderHairline else MissionColors.ElectricLime.copy(alpha = 0.55f),
+                            RoundedCornerShape(16.dp)
+                        )
+                        .clickable(enabled = !isMemorizing) {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onShowAgain()
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Rounded.Visibility,
+                            contentDescription = null,
+                            tint = if (isMemorizing) MissionColors.TextMuted else MissionColors.ElectricLime,
+                            modifier = Modifier.size(19.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = if (isMemorizing) "Displaying Pattern..." else "Show Again",
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontWeight = FontWeight.SemiBold,
+                                letterSpacing = 0.4.sp
+                            ),
+                            color = if (isMemorizing) MissionColors.TextMuted else MissionColors.ElectricLime
+                        )
                     }
                 }
             }

@@ -1,12 +1,35 @@
 # Add project specific R8 rules here.
 # AGP will combine all keep rule files in src/main/keepRules to pass to R8
-#
-# For more details, see
-#   https://d.android.com/r/tools/r8/keep-rules
 
-# If your project uses WebView with JS, uncomment the following
-# and specify the fully qualified class name to the JavaScript interface
-# class:
-#-keepclassmembers class fqcn.of.javascript.interface.for.webview {
-#   public *;
-#}
+# Preserve Kotlinx Serialization runtime, sealed serializers, and annotations
+-keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod
+-keep class kotlinx.serialization.** { *; }
+-keepclassmembers class ** {
+    *** Companion;
+}
+-keepclasseswithmembers class ** {
+    kotlinx.serialization.KSerializer serializer(...);
+}
+-keepclassmembers class * extends java.lang.Enum {
+    public static **[] values();
+    public static ** valueOf(java.lang.String);
+    public static kotlin.enums.EnumEntries getEntries();
+}
+
+# Preserve MissionConfig and mission state classes
+-keep,includedescriptorclasses class com.kumaresan.missionalarm.domain.mission.** { *; }
+-keep,includedescriptorclasses class com.kumaresan.missionalarm.ui.missions.MissionSlotState** { *; }
+-keep,includedescriptorclasses class com.kumaresan.missionalarm.ui.missions.MissionChainUiState** { *; }
+-keep,includedescriptorclasses class com.kumaresan.missionalarm.ui.missions.MemoryGridPhase { *; }
+-keep,includedescriptorclasses class com.kumaresan.missionalarm.ui.missions.StroopColorOption { *; }
+-keepclassmembers class * {
+    @kotlinx.serialization.SerialName <fields>;
+}
+
+# Preserve Room database entities and DAOs
+-keep class * extends androidx.room.RoomDatabase
+-keep @androidx.room.Entity class *
+-keepclassmembers class * {
+    @androidx.room.* <methods>;
+    @androidx.room.* <fields>;
+}

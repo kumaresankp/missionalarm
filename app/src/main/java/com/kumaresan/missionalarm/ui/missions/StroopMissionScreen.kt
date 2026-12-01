@@ -21,12 +21,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -37,80 +32,33 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.kumaresan.missionalarm.domain.mission.MissionConfig
 import com.kumaresan.missionalarm.ui.components.TactileCard
 import com.kumaresan.missionalarm.ui.theme.MissionColors
 import com.kumaresan.missionalarm.ui.theme.MissionTypography
-import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
-import kotlin.random.Random
 
-private enum class StroopColor(val label: String, val color: Color) {
-    RED("RED", MissionColors.StroopRed),
-    BLUE("BLUE", MissionColors.StroopBlue),
-    GREEN("GREEN", MissionColors.StroopGreen),
-    YELLOW("YELLOW", MissionColors.StroopYellow)
-}
-
-private data class StroopPrompt(
-    val writtenWord: StroopColor,
-    val inkColor: StroopColor
-)
-
-private fun nextStroopPrompt(): StroopPrompt {
-    val all = StroopColor.entries
-    val word = all[Random.nextInt(all.size)]
-    val conflictingInks = all.filter { it != word }
-    val ink = conflictingInks[Random.nextInt(conflictingInks.size)]
-    return StroopPrompt(writtenWord = word, inkColor = ink)
+private fun StroopColorOption.toColor(): Color = when (this) {
+    StroopColorOption.RED -> MissionColors.StroopRed
+    StroopColorOption.BLUE -> MissionColors.StroopBlue
+    StroopColorOption.GREEN -> MissionColors.StroopGreen
+    StroopColorOption.YELLOW -> MissionColors.StroopYellow
 }
 
 @Composable
 fun StroopMissionScreen(
-    config: MissionConfig.StroopMission,
-    onInteraction: () -> Unit,
-    onProgressChanged: (score: Int, total: Int) -> Unit,
-    onCompleted: () -> Unit,
+    state: MissionSlotState.StroopState,
+    onOptionSelected: (StroopColorOption) -> Boolean,
     modifier: Modifier = Modifier
 ) {
-    val targetRounds = config.roundCount.coerceIn(5, 8)
-    var score by remember(config) { mutableIntStateOf(0) }
-    var prompt by remember(config) { mutableStateOf(nextStroopPrompt()) }
-    var wrongFeedback by remember { mutableStateOf(false) }
-
     val shakeOffset = remember { Animatable(0f) }
-    val scope = rememberCoroutineScope()
     val haptic = LocalHapticFeedback.current
 
-    LaunchedEffect(score, targetRounds) {
-        onProgressChanged(score, targetRounds)
-    }
-
-    fun onAnswer(selected: StroopColor) {
-        onInteraction()
-        if (selected == prompt.inkColor) {
-            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-            wrongFeedback = false
-            val nextScore = score + 1
-            if (nextScore >= targetRounds) {
-                score = targetRounds
-                onProgressChanged(targetRounds, targetRounds)
-                onCompleted()
-            } else {
-                score = nextScore
-                prompt = nextStroopPrompt()
-            }
-        } else {
-            wrongFeedback = true
+    LaunchedEffect(state.shakeNonce) {
+        if (state.shakeNonce > 0) {
             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-            score = (score - 1).coerceAtLeast(0)
-            prompt = nextStroopPrompt()
-            scope.launch {
-                shakeOffset.snapTo(0f)
-                listOf(-18f, 18f, -12f, 12f, 0f).forEach { target ->
-                    shakeOffset.animateTo(target, tween(38))
-                }
-                wrongFeedback = false
+            shakeOffset.snapTo(0f)
+            listOf(-18f, 18f, -12f, 12f, 0f).forEach { target ->
+                shakeOffset.animateTo(target, tween(38))
             }
         }
     }
@@ -124,7 +72,7 @@ fun StroopMissionScreen(
                 .fillMaxWidth()
                 .offset { IntOffset(shakeOffset.value.roundToInt(), 0) },
             isActive = true,
-            accentGlowColor = if (wrongFeedback) MissionColors.SignalRed else MissionColors.ElectricLime,
+            accentGlowColor = if (state.wrongFeedback) MissionColors.SignalRed else MissionColors.ElectricLime,
             shape = RoundedCornerShape(24.dp)
         ) {
             Column(
@@ -136,28 +84,32 @@ fun StroopMissionScreen(
                 Text(
                     text = "TAP THE INK COLOR (IGNORE THE WORD)",
                     style = MissionTypography.SectionLabel,
-                    color = if (wrongFeedback) MissionColors.SignalRed else MissionColors.TextSecondary
+                    color = if (state.wrongFeedback) MissionColors.SignalRed else MissionColors.TextSecondary
                 )
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
-                    text = if (wrongFeedback) "-1 PENALTY • $score / $targetRounds" else "PROGRESS: $score / $targetRounds",
+                    text = if (state.wrongFeedback) {
+                        "-1 PENALTY • ${state.score} / ${state.targetRounds}"
+                    } else {
+                        "PROGRESS: ${state.score} / ${state.targetRounds}"
+                    },
                     style = MissionTypography.HardwareBadge,
-                    color = if (wrongFeedback) MissionColors.SignalRed else MissionColors.ElectricLime
+                    color = if (state.wrongFeedback) MissionColors.SignalRed else MissionColors.ElectricLime
                 )
                 Spacer(modifier = Modifier.height(26.dp))
                 Text(
-                    text = prompt.writtenWord.label,
+                    text = state.writtenWord.label,
                     style = MissionTypography.ClockHero.copy(
                         fontSize = 48.sp,
                         letterSpacing = 2.sp,
                         fontWeight = FontWeight.Black
                     ),
-                    color = prompt.inkColor.color
+                    color = state.inkColor.toColor()
                 )
             }
         }
 
-        val rows = StroopColor.entries.chunked(2)
+        val rows = StroopColorOption.entries.chunked(2)
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             rows.forEach { row ->
                 Row(
@@ -165,14 +117,20 @@ fun StroopMissionScreen(
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     row.forEach { option ->
+                        val optionColor = option.toColor()
                         Box(
                             modifier = Modifier
                                 .weight(1f)
                                 .height(72.dp)
                                 .clip(RoundedCornerShape(18.dp))
                                 .background(MissionColors.SurfaceElevated)
-                                .border(1.5.dp, option.color.copy(alpha = 0.65f), RoundedCornerShape(18.dp))
-                                .clickable { onAnswer(option) }
+                                .border(1.5.dp, optionColor.copy(alpha = 0.65f), RoundedCornerShape(18.dp))
+                                .clickable {
+                                    val hit = onOptionSelected(option)
+                                    if (hit) {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    }
+                                }
                                 .padding(horizontal = 14.dp),
                             contentAlignment = Alignment.Center
                         ) {
@@ -184,7 +142,7 @@ fun StroopMissionScreen(
                                     modifier = Modifier
                                         .size(14.dp)
                                         .clip(CircleShape)
-                                        .background(option.color)
+                                        .background(optionColor)
                                 )
                                 Text(
                                     text = option.label,

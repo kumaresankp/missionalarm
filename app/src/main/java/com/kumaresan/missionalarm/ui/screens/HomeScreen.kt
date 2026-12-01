@@ -32,6 +32,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Menu
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.LocalFireDepartment
@@ -94,14 +95,25 @@ import com.kumaresan.missionalarm.ui.theme.MissionTypography
 fun HomeScreen(
     viewModel: HomeViewModel,
     onCreateAlarm: () -> Unit,
-    onEditAlarm: (Long) -> Unit
+    onEditAlarm: (Long) -> Unit,
+    onOpenDrawer: () -> Unit = {},
+    externalPermissionSheetTrigger: Int = 0
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
 
-    var permissionHealth by remember { mutableStateOf(PermissionHelper.checkHealth(context)) }
+    var permissionHealth by remember(uiState.autostartAcknowledged) { 
+        mutableStateOf(PermissionHelper.checkHealth(context, uiState.autostartAcknowledged)) 
+    }
     var showPermissionSheet by remember { mutableStateOf(false) }
+
+    LaunchedEffect(externalPermissionSheetTrigger, uiState.autostartAcknowledged) {
+        if (externalPermissionSheetTrigger > 0) {
+            permissionHealth = PermissionHelper.checkHealth(context, uiState.autostartAcknowledged)
+            showPermissionSheet = true
+        }
+    }
 
     LaunchedEffect(uiState.permissionOnboardingSeen, permissionHealth.allHealthy) {
         if (!uiState.permissionOnboardingSeen && !permissionHealth.allHealthy) {
@@ -113,7 +125,7 @@ fun HomeScreen(
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
-                permissionHealth = PermissionHelper.checkHealth(context)
+                permissionHealth = PermissionHelper.checkHealth(context, uiState.autostartAcknowledged)
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -152,6 +164,7 @@ fun HomeScreen(
                     streakCount = uiState.streakCount,
                     use24Hour = uiState.use24Hour,
                     permissionHealth = permissionHealth,
+                    onOpenDrawer = onOpenDrawer,
                     onToggle24Hour = { viewModel.toggle24HourFormat() },
                     onOpenPermissions = { showPermissionSheet = true }
                 )
@@ -242,7 +255,11 @@ fun HomeScreen(
     if (showPermissionSheet) {
         PermissionHealthSheet(
             state = permissionHealth,
-            onRefresh = { permissionHealth = PermissionHelper.checkHealth(context) },
+            onRefresh = { permissionHealth = PermissionHelper.checkHealth(context, uiState.autostartAcknowledged) },
+            onAcknowledgeAutostart = { 
+                viewModel.markAutostartAcknowledged()
+                permissionHealth = PermissionHelper.checkHealth(context, true)
+            },
             onDismiss = {
                 showPermissionSheet = false
                 viewModel.markPermissionOnboardingSeen()
@@ -257,6 +274,7 @@ private fun DashboardHeader(
     streakCount: Int,
     use24Hour: Boolean,
     permissionHealth: PermissionHealthState,
+    onOpenDrawer: () -> Unit,
     onToggle24Hour: () -> Unit,
     onOpenPermissions: () -> Unit
 ) {
@@ -274,14 +292,13 @@ private fun DashboardHeader(
             fontScale = fontScale,
             streakCount = streakCount
         )
-        val isCompactSingleRow = !useTwoRow && maxWidth < 350.dp
+        val isCompactSingleRow = !useTwoRow && maxWidth < 380.dp
         val controlSpacing = if (isCompactSingleRow) 6.dp else 8.dp
         val logoSize = if (isCompactSingleRow) 28.dp else 30.dp
         val logoGap = if (isCompactSingleRow) 8.dp else 10.dp
         val titleFontSize = when {
             useTwoRow -> 18.sp
-            maxWidth < 350.dp -> 16.sp
-            maxWidth < 370.dp -> 17.sp
+            maxWidth < 380.dp -> 16.sp
             else -> 18.sp
         }
         val subtitleFontSize = if (isCompactSingleRow) 8.5.sp else 9.sp
@@ -294,13 +311,20 @@ private fun DashboardHeader(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                DashboardBranding(
-                    logoSize = logoSize,
-                    logoGap = logoGap,
-                    titleFontSize = titleFontSize,
-                    subtitleFontSize = subtitleFontSize,
-                    modifier = Modifier.fillMaxWidth()
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    DrawerMenuButton(pillHeight = pillHeight, onClick = onOpenDrawer)
+                    Spacer(modifier = Modifier.width(10.dp))
+                    DashboardBranding(
+                        logoSize = logoSize,
+                        logoGap = logoGap,
+                        titleFontSize = titleFontSize,
+                        subtitleFontSize = subtitleFontSize,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
                 FlowRow(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
@@ -321,6 +345,8 @@ private fun DashboardHeader(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                DrawerMenuButton(pillHeight = pillHeight, onClick = onOpenDrawer)
+                Spacer(modifier = Modifier.width(8.dp))
                 DashboardBranding(
                     logoSize = logoSize,
                     logoGap = logoGap,
@@ -344,6 +370,27 @@ private fun DashboardHeader(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun DrawerMenuButton(
+    pillHeight: Dp,
+    onClick: () -> Unit
+) {
+    HeaderControlPill(
+        pillHeight = pillHeight,
+        minPillWidth = 42.dp,
+        borderColor = MissionColors.BorderHairline,
+        contentDescription = "Open navigation menu",
+        onClick = onClick
+    ) {
+        Icon(
+            imageVector = Icons.Outlined.Menu,
+            contentDescription = null,
+            tint = MissionColors.TextPrimary,
+            modifier = Modifier.size(18.dp)
+        )
     }
 }
 
@@ -549,13 +596,14 @@ internal fun shouldUseTwoRowHeader(
     fontScale: Float,
     streakCount: Int
 ): Boolean {
-    if (fontScale > 1.15f || availableWidthDp < 316f) return true
-    val isCompactSingleRow = availableWidthDp < 350f
+    if (fontScale > 1.15f || availableWidthDp < 366f) return true
+    val isCompactSingleRow = availableWidthDp < 380f
     val controlSpacing = if (isCompactSingleRow) 6f else 8f
-    val brandingWidth = if (isCompactSingleRow) 158f else 174f
+    val menuWidthWithGap = 50f
+    val brandingWidth = if (isCompactSingleRow) 166f else 174f
     val streakDigits = streakCount.coerceAtLeast(0).toString().length
     val controlsWidth = 44f + 42f + (36f + streakDigits * 8f) + (controlSpacing * 2f)
-    return (brandingWidth + 10f + controlsWidth) > availableWidthDp
+    return (menuWidthWithGap + brandingWidth + 10f + controlsWidth) > availableWidthDp
 }
 
 internal fun formatStreakAccessibilityLabel(streakCount: Int): String {
