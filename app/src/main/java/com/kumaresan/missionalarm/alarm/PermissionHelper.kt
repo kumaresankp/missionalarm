@@ -16,6 +16,7 @@ import androidx.core.content.ContextCompat
 data class PermissionHealthState(
     val postNotificationsGranted: Boolean,
     val exactAlarmGranted: Boolean,
+    val fullScreenIntentGranted: Boolean = true,
     val batteryOptimizationIgnored: Boolean,
     val alarmChannelHighImportance: Boolean = true,
     val alarmChannelImportance: Int = NotificationManager.IMPORTANCE_HIGH,
@@ -28,6 +29,7 @@ data class PermissionHealthState(
         get() = postNotificationsGranted &&
             alarmChannelHighImportance &&
             exactAlarmGranted &&
+            fullScreenIntentGranted &&
             batteryOptimizationIgnored &&
             (!requiresAutostart || autostartAcknowledged)
 
@@ -36,6 +38,7 @@ data class PermissionHealthState(
             postNotificationsGranted,
             alarmChannelHighImportance,
             exactAlarmGranted,
+            fullScreenIntentGranted,
             batteryOptimizationIgnored,
             !requiresAutostart || autostartAcknowledged
         ).count { !it }
@@ -81,16 +84,19 @@ object PermissionHelper {
 
         val powerManager = context.getSystemService(Context.POWER_SERVICE) as PowerManager
         val batteryIgnored = powerManager.isIgnoringBatteryOptimizations(context.packageName)
+        val fullScreenGranted = canUseFullScreenIntent(context)
         
         val manufacturer = Build.MANUFACTURER.lowercase()
+        val brand = Build.BRAND.lowercase()
         val requiresAutostart = manufacturer in listOf(
             "xiaomi", "redmi", "poco", "oppo", "realme", "vivo", "oneplus", "huawei", "honor", "samsung"
-        )
+        ) || brand in listOf("xiaomi", "redmi", "poco", "oppo", "realme", "vivo", "oneplus", "huawei", "honor", "samsung")
         val manufacturerName = Build.MANUFACTURER.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
 
         return PermissionHealthState(
             postNotificationsGranted = notificationsOk,
             exactAlarmGranted = exactAlarmOk,
+            fullScreenIntentGranted = fullScreenGranted,
             batteryOptimizationIgnored = batteryIgnored,
             alarmChannelHighImportance = channelHighImportance,
             alarmChannelImportance = channelImportance,
@@ -130,16 +136,33 @@ object PermissionHelper {
         return resolveOrFallback(context, intent) { appDetailsIntent(context) }
     }
 
+    fun fullScreenIntentSettingsIntent(context: Context): Intent {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            val intent = Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT).apply {
+                data = Uri.parse("package:${context.packageName}")
+            }
+            return resolveOrFallback(context, intent) { appDetailsIntent(context) }
+        }
+        return appDetailsIntent(context)
+    }
+
     fun batteryOptimizationIntent(context: Context): Intent {
-        return Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
+        val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
             data = Uri.parse("package:${context.packageName}")
         }
+        return resolveOrFallback(context, intent) { appDetailsIntent(context) }
     }
 
     fun autostartIntent(context: Context): Intent {
         val intent = Intent()
         val manufacturer = Build.MANUFACTURER.lowercase()
-        when (manufacturer) {
+        val brand = Build.BRAND.lowercase()
+        val deviceBrand = if (manufacturer in listOf("xiaomi", "redmi", "poco", "oppo", "realme", "vivo", "oneplus", "huawei", "honor", "samsung")) {
+            manufacturer
+        } else {
+            brand
+        }
+        when (deviceBrand) {
             "xiaomi", "redmi", "poco" -> {
                 intent.component = android.content.ComponentName(
                     "com.miui.securitycenter",

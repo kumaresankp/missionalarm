@@ -72,8 +72,11 @@ fun SettingsScreen(
     val prefs by preferencesRepository.preferencesFlow.collectAsStateWithLifecycle(
         initialValue = UserPreferences()
     )
+    var localAutostartAcknowledged by remember(prefs.autostartAcknowledged) {
+        mutableStateOf(prefs.autostartAcknowledged)
+    }
     var permissionHealth by remember(prefs.autostartAcknowledged) { 
-        mutableStateOf(PermissionHelper.checkHealth(context, prefs.autostartAcknowledged)) 
+        mutableStateOf(PermissionHelper.checkHealth(context, localAutostartAcknowledged)) 
     }
     var showPermissionSheet by remember { mutableStateOf(false) }
     val appVersion = remember { ExternalIntentHelper.getAppVersionName(context) }
@@ -81,7 +84,7 @@ fun SettingsScreen(
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
-                permissionHealth = PermissionHelper.checkHealth(context, prefs.autostartAcknowledged)
+                permissionHealth = PermissionHelper.checkHealth(context, localAutostartAcknowledged)
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -284,8 +287,9 @@ fun SettingsScreen(
     if (showPermissionSheet) {
         PermissionHealthSheet(
             state = permissionHealth,
-            onRefresh = { permissionHealth = PermissionHelper.checkHealth(context, prefs.autostartAcknowledged) },
+            onRefresh = { permissionHealth = PermissionHelper.checkHealth(context, localAutostartAcknowledged) },
             onAcknowledgeAutostart = {
+                localAutostartAcknowledged = true
                 scope.launch {
                     preferencesRepository.setAutostartAcknowledged(true)
                 }

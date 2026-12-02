@@ -102,7 +102,7 @@ fun PermissionHealthBanner(
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = "Allow overnight wake-up access so alarms never miss",
+                    text = "Allow permissions so alarms ring when the screen is off",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MissionColors.TextPrimary
                 )
@@ -115,7 +115,7 @@ fun PermissionHealthBanner(
                     .padding(horizontal = 12.dp, vertical = 7.dp)
             ) {
                 Text(
-                    text = "SETUP",
+                    text = "ALLOW",
                     style = MissionTypography.HardwareBadge.copy(fontWeight = FontWeight.Bold),
                     color = MissionColors.CanvasObsidian
                 )
@@ -132,7 +132,9 @@ private data class PermissionCardModel(
     val benefitTag: String,
     val granted: Boolean,
     val actionText: String = "ALLOW",
-    val onGrant: () -> Unit
+    val onGrant: () -> Unit,
+    val secondaryActionText: String? = null,
+    val onSecondaryAction: (() -> Unit)? = null
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -158,66 +160,97 @@ fun PermissionHealthSheet(
         onRefresh()
     }
 
-    val allItems = mutableListOf(
-        PermissionCardModel(
-            id = "exact_alarm",
-            icon = Icons.Rounded.AlarmOn,
-            title = "Exact Alarm Access",
-            description = "Allows AlarmManager.setAlarmClock to wake your device on the exact scheduled minute during Doze sleep.",
-            benefitTag = if (state.exactAlarmGranted) "Status: Granted" else "Status: Restricted — alarms may be delayed",
-            granted = state.exactAlarmGranted,
-            onGrant = {
-                runCatching {
-                    settingsLauncher.launch(PermissionHelper.exactAlarmSettingsIntent(context))
-                }.onFailure {
-                    settingsLauncher.launch(PermissionHelper.appDetailsIntent(context))
-                }
-            }
-        ),
-        PermissionCardModel(
-            id = "notifications",
-            icon = Icons.Rounded.NotificationsActive,
-            title = "Notification Permission",
-            description = "Required for the active alarm foreground service notification and fallback notification controls.",
-            benefitTag = if (state.postNotificationsGranted) "Status: Granted" else "Status: Denied — alarm alerts hidden",
-            granted = state.postNotificationsGranted,
-            onGrant = {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                } else {
+    val autostartLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) {
+        onAcknowledgeAutostart()
+    }
+
+    val allItems = mutableListOf<PermissionCardModel>()
+
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        allItems.add(
+            PermissionCardModel(
+                id = "exact_alarm",
+                icon = Icons.Rounded.AlarmOn,
+                title = "Precise Alarms",
+                description = "Allow AlarmDuty to ring at the exact scheduled minute, even in deep sleep.",
+                benefitTag = if (state.exactAlarmGranted) "Allowed" else "Required",
+                granted = state.exactAlarmGranted,
+                onGrant = {
                     runCatching {
-                        settingsLauncher.launch(PermissionHelper.appNotificationSettingsIntent(context))
+                        settingsLauncher.launch(PermissionHelper.exactAlarmSettingsIntent(context))
                     }.onFailure {
                         settingsLauncher.launch(PermissionHelper.appDetailsIntent(context))
                     }
                 }
-            }
-        ),
-        PermissionCardModel(
-            id = "channel_importance",
-            icon = Icons.Rounded.PriorityHigh,
-            title = "Alarm Channel Importance",
-            description = "System channel importance for 'Active Mission Alarms'. Must be High for heads-up alerts.",
-            benefitTag = "Actual: ${state.alarmChannelImportanceLabel}",
-            granted = state.alarmChannelHighImportance,
-            onGrant = {
-                runCatching {
-                    settingsLauncher.launch(PermissionHelper.channelSettingsIntent(context))
-                }.onFailure {
-                    settingsLauncher.launch(PermissionHelper.appNotificationSettingsIntent(context))
+            )
+        )
+    }
+
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        allItems.add(
+            PermissionCardModel(
+                id = "notifications",
+                icon = Icons.Rounded.NotificationsActive,
+                title = "Alarm Notifications",
+                description = "Show active alarm alerts and let you open your mission from the notification if needed.",
+                benefitTag = if (state.postNotificationsGranted) "Allowed" else "Required",
+                granted = state.postNotificationsGranted,
+                onGrant = {
+                    notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                 }
-            }
-        ),
+            )
+        )
+    }
+
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+        allItems.add(
+            PermissionCardModel(
+                id = "full_screen_intent",
+                icon = Icons.Rounded.Lock,
+                title = "Full-Screen Alarms",
+                description = "Wake your screen automatically and show your mission on the lock screen.",
+                benefitTag = if (state.fullScreenIntentGranted) "Allowed" else "Required",
+                granted = state.fullScreenIntentGranted,
+                onGrant = {
+                    runCatching {
+                        settingsLauncher.launch(PermissionHelper.fullScreenIntentSettingsIntent(context))
+                    }.onFailure {
+                        settingsLauncher.launch(PermissionHelper.appDetailsIntent(context))
+                    }
+                }
+            )
+        )
+    }
+
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        allItems.add(
+            PermissionCardModel(
+                id = "channel_importance",
+                icon = Icons.Rounded.PriorityHigh,
+                title = "Alarm Alerts",
+                description = "Keep alarm notifications at High priority so they alert you right away.",
+                benefitTag = "Priority: ${state.alarmChannelImportanceLabel}",
+                granted = state.alarmChannelHighImportance,
+                onGrant = {
+                    runCatching {
+                        settingsLauncher.launch(PermissionHelper.channelSettingsIntent(context))
+                    }.onFailure {
+                        settingsLauncher.launch(PermissionHelper.appNotificationSettingsIntent(context))
+                    }
+                }
+            )
+        )
+    }
+
+    allItems.add(
         PermissionCardModel(
             id = "battery_optimization",
             icon = Icons.Rounded.BatteryChargingFull,
-            title = "Battery Optimization Status",
-            description = "Unrestricted background execution prevents OEM battery savers and Doze from throttling the ringing service.",
-            benefitTag = if (state.batteryOptimizationIgnored) {
-                "Status: Unrestricted (Battery optimization ignored)"
-            } else {
-                "Status: Optimized (May delay or kill overnight alarms)"
-            },
+            title = "Unrestricted Battery",
+            description = "Prevent battery saver from pausing or delaying alarms when the screen is off.",
+            benefitTag = if (state.batteryOptimizationIgnored) "Allowed" else "Required",
             granted = state.batteryOptimizationIgnored,
             onGrant = {
                 runCatching {
@@ -230,31 +263,22 @@ fun PermissionHealthSheet(
     )
 
     if (state.requiresAutostart) {
-        val oemName = state.manufacturerName.ifEmpty { "your device" }
-        val featureName = when (state.manufacturerName.lowercase()) {
-            "xiaomi", "redmi", "poco" -> "Autostart"
-            "oppo", "realme", "oneplus" -> "Auto Launch"
-            "vivo" -> "Background Start"
-            "samsung" -> "Background Activity"
-            else -> "Background Autostart"
-        }
-        
         allItems.add(
             PermissionCardModel(
                 id = "autostart",
                 icon = Icons.Rounded.Lock,
-                title = "$oemName $featureName",
-                description = "Required on $oemName. If you close this app from Recent Apps, $oemName will permanently block all alarms unless '$featureName' is explicitly allowed in Settings.",
-                benefitTag = if (state.autostartAcknowledged) "Status: Verified by you" else "Manual verification required",
+                title = "Auto-Start",
+                description = "Allow AlarmDuty to start automatically for scheduled alarms, even when closed or screen is off.",
+                benefitTag = if (state.autostartAcknowledged) "Allowed" else "Tap Allow & turn on Auto-Start",
                 granted = state.autostartAcknowledged,
-                actionText = "VERIFY",
+                actionText = "ALLOW",
                 onGrant = {
-                    runCatching {
-                        settingsLauncher.launch(PermissionHelper.autostartIntent(context))
-                    }.onFailure {
-                        settingsLauncher.launch(PermissionHelper.appDetailsIntent(context))
-                    }
                     onAcknowledgeAutostart()
+                    runCatching {
+                        autostartLauncher.launch(PermissionHelper.autostartIntent(context))
+                    }.onFailure {
+                        autostartLauncher.launch(PermissionHelper.appDetailsIntent(context))
+                    }
                 }
             )
         )
@@ -353,7 +377,7 @@ fun PermissionHealthSheet(
                             }
                             Spacer(modifier = Modifier.width(10.dp))
                             Text(
-                                text = "WAKE-UP READINESS",
+                                text = if (state.allHealthy) "READY" else "WAKE-UP SETUP",
                                 style = MissionTypography.SectionLabel,
                                 color = if (state.allHealthy) MissionColors.ElectricLime else MissionColors.AmberWarning
                             )
@@ -377,9 +401,9 @@ fun PermissionHealthSheet(
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
                             text = if (state.allHealthy) {
-                                "Your alarm is armed & unkillable"
+                                "You're All Set!"
                             } else {
-                                "Alarm Reliability Diagnostics"
+                                "Set Up AlarmDuty"
                             },
                             style = MaterialTheme.typography.titleLarge.copy(
                                 fontWeight = FontWeight.Bold,
@@ -389,9 +413,9 @@ fun PermissionHealthSheet(
                         )
                         Text(
                             text = if (state.allHealthy) {
-                                "All system reliability checks passed. Alarms will ring on time even in Doze mode."
+                                "AlarmDuty is ready. Your alarms are configured for reliable background operation."
                             } else {
-                                "Android restricts background apps overnight. Complete the highlighted checks so your wake-up alarms always ring reliably."
+                                "Allow these permissions so your alarms can ring reliably, even when your phone is locked or the app is closed."
                             },
                             style = MaterialTheme.typography.bodyMedium,
                             color = MissionColors.TextSecondary
@@ -476,7 +500,7 @@ fun PermissionHealthSheet(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = "ENABLE: ${nextPending.title.uppercase()}",
+                        text = "ALLOW: ${nextPending.title.uppercase()}",
                         style = MissionTypography.HardwareBadge.copy(
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Bold
@@ -510,7 +534,7 @@ fun PermissionHealthSheet(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = "ALL SET — READY TO WAKE UP",
+                        text = "Done",
                         style = MissionTypography.HardwareBadge.copy(
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Bold
@@ -639,6 +663,26 @@ private fun PermissionCardItem(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MissionColors.TextSecondary
             )
+
+            if (!model.granted && model.secondaryActionText != null && model.onSecondaryAction != null) {
+                val secondaryAction = model.onSecondaryAction
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .border(1.dp, MissionColors.BorderActive, RoundedCornerShape(10.dp))
+                        .clickable(onClick = secondaryAction)
+                        .padding(horizontal = 10.dp, vertical = 7.dp)
+                ) {
+                    Text(
+                        text = model.secondaryActionText,
+                        style = MissionTypography.HardwareBadge.copy(
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold
+                        ),
+                        color = MissionColors.TextPrimary
+                    )
+                }
+            }
 
             Box(
                 modifier = Modifier

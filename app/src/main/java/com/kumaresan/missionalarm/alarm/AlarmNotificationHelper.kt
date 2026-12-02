@@ -97,6 +97,7 @@ object AlarmNotificationHelper {
             .setAutoCancel(false)
             .setOnlyAlertOnce(onlyAlertOnce)
             .setContentIntent(contentPendingIntent)
+            .setFullScreenIntent(contentPendingIntent, true)
             .addAction(
                 R.drawable.ic_alarm_notification,
                 "START MISSION",

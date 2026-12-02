@@ -103,14 +103,17 @@ fun HomeScreen(
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
 
+    var localAutostartAcknowledged by remember(uiState.autostartAcknowledged) {
+        mutableStateOf(uiState.autostartAcknowledged)
+    }
     var permissionHealth by remember(uiState.autostartAcknowledged) { 
-        mutableStateOf(PermissionHelper.checkHealth(context, uiState.autostartAcknowledged)) 
+        mutableStateOf(PermissionHelper.checkHealth(context, localAutostartAcknowledged)) 
     }
     var showPermissionSheet by remember { mutableStateOf(false) }
 
     LaunchedEffect(externalPermissionSheetTrigger, uiState.autostartAcknowledged) {
         if (externalPermissionSheetTrigger > 0) {
-            permissionHealth = PermissionHelper.checkHealth(context, uiState.autostartAcknowledged)
+            permissionHealth = PermissionHelper.checkHealth(context, localAutostartAcknowledged)
             showPermissionSheet = true
         }
     }
@@ -125,7 +128,7 @@ fun HomeScreen(
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
-                permissionHealth = PermissionHelper.checkHealth(context, uiState.autostartAcknowledged)
+                permissionHealth = PermissionHelper.checkHealth(context, localAutostartAcknowledged)
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -255,8 +258,9 @@ fun HomeScreen(
     if (showPermissionSheet) {
         PermissionHealthSheet(
             state = permissionHealth,
-            onRefresh = { permissionHealth = PermissionHelper.checkHealth(context, uiState.autostartAcknowledged) },
+            onRefresh = { permissionHealth = PermissionHelper.checkHealth(context, localAutostartAcknowledged) },
             onAcknowledgeAutostart = { 
+                localAutostartAcknowledged = true
                 viewModel.markAutostartAcknowledged()
                 permissionHealth = PermissionHelper.checkHealth(context, true)
             },
