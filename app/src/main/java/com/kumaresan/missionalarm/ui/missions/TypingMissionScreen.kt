@@ -139,7 +139,7 @@ fun TypingMissionScreen(
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Text(
-                text = "EXACT RETYPE • ${state.mode.label.uppercase()}",
+                text = "Exact Retype · ${state.mode.label}",
                 style = MissionTypography.SectionLabel,
                 color = MissionColors.TextSecondary
             )
@@ -147,18 +147,18 @@ fun TypingMissionScreen(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
+                    .clip(RoundedCornerShape(14.dp))
                     .background(MissionColors.CanvasObsidian)
-                    .border(1.dp, MissionColors.BorderHairline, RoundedCornerShape(16.dp))
+                    .border(1.dp, MissionColors.BorderHairline, RoundedCornerShape(14.dp))
                     .padding(16.dp)
             ) {
                 Text(
                     text = highlightedTarget,
                     style = if (state.mode == TypingMode.ALPHANUMERIC) {
-                        MaterialTheme.typography.headlineMedium.copy(
-                            fontFamily = FontFamily.Monospace,
+                        MissionTypography.CodeDisplay.copy(
+                            fontSize = 26.sp,
                             letterSpacing = 3.sp,
-                            fontWeight = FontWeight.Bold
+                            fontFeatureSettings = "zero"
                         )
                     } else {
                         MaterialTheme.typography.titleLarge.copy(
@@ -226,7 +226,7 @@ fun TypingMissionScreen(
                                 Text(
                                     text = "Type exact characters above (paste disabled)",
                                     style = MaterialTheme.typography.bodyMedium,
-                                    color = MissionColors.TextMuted
+                                    color = MissionColors.TextSecondary
                                 )
                             }
                             innerTextField()
@@ -237,14 +237,14 @@ fun TypingMissionScreen(
 
             if (state.pasteBlockedWarning) {
                 Text(
-                    text = "COPY / PASTE IS LOCKED DURING MISSION",
+                    text = "Copy & paste is disabled during this mission",
                     style = MissionTypography.HardwareBadge,
                     color = MissionColors.SignalRed
                 )
             } else {
                 val matched = state.typedText.commonPrefixWith(state.targetText).length
                 Text(
-                    text = "$matched / ${state.targetText.length} MATCHED",
+                    text = "$matched of ${state.targetText.length} characters matched",
                     style = MissionTypography.HardwareBadge,
                     color = MissionColors.TextSecondary
                 )

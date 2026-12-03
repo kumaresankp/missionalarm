@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -101,7 +102,7 @@ fun MemoryGridMissionScreen(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
-                text = "ROUND ${(state.currentRound + 1).coerceAtMost(state.totalRounds)} OF ${state.totalRounds} • ${gridSize}×${gridSize} MATRIX",
+                text = "Round ${(state.currentRound + 1).coerceAtMost(state.totalRounds)} of ${state.totalRounds} · ${gridSize}×${gridSize} Grid",
                 style = MissionTypography.SectionLabel,
                 color = when {
                     hasError -> MissionColors.SignalRed
@@ -113,9 +114,9 @@ fun MemoryGridMissionScreen(
 
             val statusHeadline = when {
                 isReady -> "Ready to memorize?"
-                isMemorizing -> "MEMORIZE PATTERN (${state.pattern.size} TILES) • $remainingSecondsText"
+                isMemorizing -> "Watch the pattern (${state.pattern.size} tiles) · $remainingSecondsText"
                 state.feedbackMessage != null -> state.feedbackMessage
-                else -> "TAP IN ORDER (${state.selectedTiles.size}/${state.pattern.size})"
+                else -> "Tap tiles in order (${state.selectedTiles.size}/${state.pattern.size})"
             }
             Text(
                 text = statusHeadline,
@@ -159,13 +160,16 @@ fun MemoryGridMissionScreen(
             Spacer(modifier = Modifier.height(14.dp))
 
             // Memory Tile Grid
+            val gridGap = if (gridSize >= 4) 8.dp else 10.dp
             Column(
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier.fillMaxWidth()
+                verticalArrangement = Arrangement.spacedBy(gridGap),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = if (gridSize >= 4) 300.dp else 320.dp)
             ) {
                 for (row in 0 until gridSize) {
                     Row(
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(gridGap),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         for (col in 0 until gridSize) {

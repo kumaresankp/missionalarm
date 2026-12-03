@@ -96,13 +96,13 @@ fun PermissionHealthBanner(
             Spacer(modifier = Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "${state.missingCount} SETUP STEP${if (state.missingCount > 1) "S" else ""} REMAINING",
+                    text = "${state.missingCount} setup ${if (state.missingCount > 1) "steps" else "step"} remaining",
                     style = MissionTypography.SectionLabel,
                     color = MissionColors.AmberWarning
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = "Allow permissions so alarms ring when the screen is off",
+                    text = "Allow permissions so alarms can ring when the screen is off",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MissionColors.TextPrimary
                 )
@@ -115,7 +115,7 @@ fun PermissionHealthBanner(
                     .padding(horizontal = 12.dp, vertical = 7.dp)
             ) {
                 Text(
-                    text = "ALLOW",
+                    text = "Allow",
                     style = MissionTypography.HardwareBadge.copy(fontWeight = FontWeight.Bold),
                     color = MissionColors.CanvasObsidian
                 )
@@ -131,7 +131,7 @@ private data class PermissionCardModel(
     val description: String,
     val benefitTag: String,
     val granted: Boolean,
-    val actionText: String = "ALLOW",
+    val actionText: String = "Allow",
     val onGrant: () -> Unit,
     val secondaryActionText: String? = null,
     val onSecondaryAction: (() -> Unit)? = null
@@ -269,9 +269,13 @@ fun PermissionHealthSheet(
                 icon = Icons.Rounded.Lock,
                 title = "Auto-Start",
                 description = "Allow AlarmDuty to start automatically for scheduled alarms, even when closed or screen is off.",
-                benefitTag = if (state.autostartAcknowledged) "Allowed" else "Tap Allow & turn on Auto-Start",
+                benefitTag = if (state.autostartAcknowledged) {
+                    "Confirmed by you (not verifiable by Android)"
+                } else {
+                    "Tap Allow & turn on Auto-Start in Settings"
+                },
                 granted = state.autostartAcknowledged,
-                actionText = "ALLOW",
+                actionText = "Allow",
                 onGrant = {
                     onAcknowledgeAutostart()
                     runCatching {
@@ -324,27 +328,20 @@ fun PermissionHealthSheet(
                 .padding(top = 6.dp, bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // Tactile Readiness Header Card
+            // Readiness Header Card
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(22.dp))
-                    .background(
-                        Brush.verticalGradient(
-                            colors = listOf(
-                                if (state.allHealthy) Color(0xFF172216) else Color(0xFF1D1B14),
-                                MissionColors.CanvasObsidian
-                            )
-                        )
-                    )
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(MissionColors.CanvasObsidian)
                     .border(
                         1.dp,
                         if (state.allHealthy) {
-                            MissionColors.ElectricLime.copy(alpha = 0.45f)
+                            MissionColors.BorderActive
                         } else {
                             MissionColors.AmberWarning.copy(alpha = 0.4f)
                         },
-                        RoundedCornerShape(22.dp)
+                        RoundedCornerShape(18.dp)
                     )
                     .padding(18.dp)
             ) {
@@ -377,25 +374,17 @@ fun PermissionHealthSheet(
                             }
                             Spacer(modifier = Modifier.width(10.dp))
                             Text(
-                                text = if (state.allHealthy) "READY" else "WAKE-UP SETUP",
+                                text = if (state.allHealthy) "Ready" else "Wake-up setup",
                                 style = MissionTypography.SectionLabel,
                                 color = if (state.allHealthy) MissionColors.ElectricLime else MissionColors.AmberWarning
                             )
                         }
 
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(MissionColors.SurfaceElevatedHigh)
-                                .border(1.dp, MissionColors.BorderActive, RoundedCornerShape(10.dp))
-                                .padding(horizontal = 10.dp, vertical = 5.dp)
-                        ) {
-                            Text(
-                                text = "$grantedCount OF $totalDisplayCount READY",
-                                style = MissionTypography.HardwareBadge.copy(fontWeight = FontWeight.Bold),
-                                color = if (state.allHealthy) MissionColors.ElectricLime else MissionColors.TextPrimary
-                            )
-                        }
+                        Text(
+                            text = "$grantedCount of $totalDisplayCount ready",
+                            style = MissionTypography.HardwareBadge.copy(fontWeight = FontWeight.SemiBold),
+                            color = if (state.allHealthy) MissionColors.ElectricLime else MissionColors.TextSecondary
+                        )
                     }
 
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -413,9 +402,9 @@ fun PermissionHealthSheet(
                         )
                         Text(
                             text = if (state.allHealthy) {
-                                "AlarmDuty is ready. Your alarms are configured for reliable background operation."
+                                "Permissions are configured. Keep your device volume up for scheduled alarms."
                             } else {
-                                "Allow these permissions so your alarms can ring reliably, even when your phone is locked or the app is closed."
+                                "Allow these permissions so alarms can ring when your phone is locked or the app is closed."
                             },
                             style = MaterialTheme.typography.bodyMedium,
                             color = MissionColors.TextSecondary
@@ -487,22 +476,15 @@ fun PermissionHealthSheet(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .shadow(
-                            elevation = 10.dp,
-                            shape = RoundedCornerShape(16.dp),
-                            ambientColor = MissionColors.ElectricLime,
-                            spotColor = MissionColors.ElectricLime
-                        )
-                        .clip(RoundedCornerShape(16.dp))
+                        .clip(RoundedCornerShape(14.dp))
                         .background(MissionColors.ElectricLime)
                         .clickable { nextPending.onGrant() }
                         .padding(vertical = 15.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = "ALLOW: ${nextPending.title.uppercase()}",
-                        style = MissionTypography.HardwareBadge.copy(
-                            fontSize = 13.sp,
+                        text = "Allow ${nextPending.title}",
+                        style = MaterialTheme.typography.titleMedium.copy(
                             fontWeight = FontWeight.Bold
                         ),
                         color = MissionColors.CanvasObsidian
@@ -574,11 +556,6 @@ private fun PermissionCardItem(
                 .clip(RoundedCornerShape(12.dp))
                 .background(
                     if (model.granted) MissionColors.ElectricLimeGlow else MissionColors.SurfaceElevatedHigh
-                )
-                .border(
-                    1.dp,
-                    if (model.granted) MissionColors.ElectricLime.copy(alpha = 0.4f) else MissionColors.BorderActive,
-                    RoundedCornerShape(12.dp)
                 ),
             contentAlignment = Alignment.Center
         ) {
@@ -616,25 +593,20 @@ private fun PermissionCardItem(
                         modifier = Modifier
                             .clip(RoundedCornerShape(10.dp))
                             .background(MissionColors.ElectricLimeGlow)
-                            .border(
-                                1.dp,
-                                MissionColors.ElectricLime.copy(alpha = 0.45f),
-                                RoundedCornerShape(10.dp)
-                            )
                             .padding(horizontal = 8.dp, vertical = 4.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Check,
-                            contentDescription = "Active",
+                            contentDescription = "Allowed",
                             tint = MissionColors.ElectricLime,
                             modifier = Modifier.size(13.dp)
                         )
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
-                            text = "ACTIVE",
+                            text = "Allowed",
                             style = MissionTypography.HardwareBadge.copy(
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold
                             ),
                             color = MissionColors.ElectricLime
                         )
@@ -644,7 +616,7 @@ private fun PermissionCardItem(
                         modifier = Modifier
                             .clip(RoundedCornerShape(10.dp))
                             .background(MissionColors.ElectricLime)
-                            .padding(horizontal = 10.dp, vertical = 5.dp)
+                            .padding(horizontal = 12.dp, vertical = 5.dp)
                     ) {
                         Text(
                             text = model.actionText,
@@ -664,39 +636,11 @@ private fun PermissionCardItem(
                 color = MissionColors.TextSecondary
             )
 
-            if (!model.granted && model.secondaryActionText != null && model.onSecondaryAction != null) {
-                val secondaryAction = model.onSecondaryAction
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(10.dp))
-                        .border(1.dp, MissionColors.BorderActive, RoundedCornerShape(10.dp))
-                        .clickable(onClick = secondaryAction)
-                        .padding(horizontal = 10.dp, vertical = 7.dp)
-                ) {
-                    Text(
-                        text = model.secondaryActionText,
-                        style = MissionTypography.HardwareBadge.copy(
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold
-                        ),
-                        color = MissionColors.TextPrimary
-                    )
-                }
-            }
-
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(MissionColors.SurfaceElevated)
-                    .border(1.dp, MissionColors.BorderHairline, RoundedCornerShape(8.dp))
-                    .padding(horizontal = 8.dp, vertical = 3.dp)
-            ) {
-                Text(
-                    text = model.benefitTag,
-                    style = MissionTypography.HardwareBadge.copy(fontSize = 10.sp),
-                    color = if (model.granted) MissionColors.TextSecondary else MissionColors.AmberWarning
-                )
-            }
+            Text(
+                text = model.benefitTag,
+                style = MaterialTheme.typography.bodySmall,
+                color = if (model.granted) MissionColors.TextSecondary else MissionColors.AmberWarning
+            )
         }
     }
 }

@@ -70,8 +70,9 @@ fun HeroCountdownBanner(
     TactileCard(
         modifier = modifier.fillMaxWidth(),
         isActive = isArmed,
+        showGlow = isArmed,
         accentGlowColor = MissionColors.ElectricLime,
-        shape = RoundedCornerShape(24.dp)
+        shape = RoundedCornerShape(22.dp)
     ) {
         // Subtle canvas-drawn dotted matrix pattern
         Canvas(
@@ -138,7 +139,7 @@ fun HeroCountdownBanner(
                     }
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = if (isArmed) "NEXT MISSION ARMED" else "STANDBY",
+                        text = if (isArmed) "Next Alarm" else "Standby",
                         style = MissionTypography.SectionLabel,
                         color = if (isArmed) MissionColors.ElectricLime else MissionColors.TextSecondary
                     )

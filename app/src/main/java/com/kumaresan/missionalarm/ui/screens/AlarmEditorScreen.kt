@@ -125,8 +125,8 @@ fun AlarmEditorScreen(
                         )
                     }
                     Text(
-                        text = if (uiState.alarmId > 0L) "EDIT MISSION ALARM" else "NEW MISSION ALARM",
-                        style = MissionTypography.SectionLabel.copy(fontSize = 13.sp),
+                        text = if (uiState.alarmId > 0L) "Edit Alarm" else "New Alarm",
+                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                         color = MissionColors.TextPrimary
                     )
                 }
@@ -149,9 +149,9 @@ fun AlarmEditorScreen(
                             .padding(horizontal = 16.dp, vertical = 10.dp)
                     ) {
                         Text(
-                            text = "SAVE",
-                            style = MissionTypography.HardwareBadge.copy(
-                                fontSize = 13.sp,
+                            text = "Save",
+                            style = MaterialTheme.typography.labelLarge.copy(
+                                fontSize = 14.sp,
                                 fontWeight = FontWeight.Bold
                             ),
                             color = MissionColors.CanvasObsidian
@@ -378,12 +378,12 @@ fun AlarmEditorScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "FADE-IN RAMP",
+                                text = "Gradual Volume",
                                 style = MissionTypography.SectionLabel,
                                 color = MissionColors.TextSecondary
                             )
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                listOf(0 to "OFF", 15 to "15S", 30 to "30S").forEach { (sec, label) ->
+                                listOf(0 to "Off", 15 to "15s", 30 to "30s").forEach { (sec, label) ->
                                     PresetChip(label, uiState.fadeInSeconds == sec) {
                                         viewModel.updateFadeInSeconds(sec)
                                     }
@@ -391,7 +391,7 @@ fun AlarmEditorScreen(
                             }
                         }
 
-                        // Smart Audio Ducking Toggle
+                        // Quiet While Solving Toggle
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -399,12 +399,12 @@ fun AlarmEditorScreen(
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "Smart Audio Ducking",
+                                    text = "Quiet While Solving",
                                     style = MaterialTheme.typography.titleMedium,
                                     color = MissionColors.TextPrimary
                                 )
                                 Text(
-                                    text = "Drops volume to 25% while solving; snaps back to 100% after 4s idle",
+                                    text = "Lowers volume to 25% while you interact, then returns to 100% after 4s idle",
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MissionColors.TextSecondary
                                 )
@@ -422,7 +422,7 @@ fun AlarmEditorScreen(
             item(key = "missions_section") {
                 TactileCard(
                     isActive = true,
-                    shape = RoundedCornerShape(20.dp),
+                    shape = RoundedCornerShape(18.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
@@ -436,18 +436,21 @@ fun AlarmEditorScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Column {
+                            Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "WAKE-UP MISSION CHAIN",
+                                    text = "Wake-up Missions",
                                     style = MissionTypography.SectionLabel,
                                     color = MissionColors.ElectricLime
                                 )
+                                Spacer(modifier = Modifier.height(2.dp))
                                 Text(
-                                    text = "Stack 1 or 2 challenges to disarm alarm",
+                                    text = "Choose 1 or 2 challenges to dismiss this alarm",
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MissionColors.TextSecondary
                                 )
                             }
+
+                            Spacer(modifier = Modifier.width(12.dp))
 
                             Box(
                                 modifier = Modifier
@@ -455,7 +458,7 @@ fun AlarmEditorScreen(
                                     .background(MissionColors.ElectricLimeGlow)
                                     .border(1.dp, MissionColors.ElectricLime, RoundedCornerShape(12.dp))
                                     .clickable { viewModel.setPreviewVisible(true) }
-                                    .padding(horizontal = 12.dp, vertical = 8.dp)
+                                    .padding(horizontal = 12.dp, vertical = 9.dp)
                             ) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Icon(
@@ -466,7 +469,7 @@ fun AlarmEditorScreen(
                                     )
                                     Spacer(modifier = Modifier.width(4.dp))
                                     Text(
-                                        text = "PREVIEW",
+                                        text = "Preview",
                                         style = MissionTypography.HardwareBadge.copy(fontWeight = FontWeight.Bold),
                                         color = MissionColors.ElectricLime
                                     )

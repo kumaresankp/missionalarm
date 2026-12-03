@@ -75,23 +75,27 @@ fun MathMissionScreen(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
-                    text = "EQUATION ${(state.solvedCount + 1).coerceAtMost(state.problemCount)} OF ${state.problemCount} • ${state.difficulty.label.uppercase()}",
+                    text = "Equation ${(state.solvedCount + 1).coerceAtMost(state.problemCount)} of ${state.problemCount} · ${state.difficulty.label}",
                     style = MissionTypography.SectionLabel,
                     color = if (state.isError) MissionColors.SignalRed else MissionColors.TextSecondary
                 )
-                Spacer(modifier = Modifier.height(14.dp))
+                Spacer(modifier = Modifier.height(12.dp))
                 Text(
                     text = "${state.expression} =",
-                    style = MissionTypography.ClockCard.copy(fontSize = 32.sp),
+                    style = MissionTypography.ClockCard.copy(
+                        fontSize = 30.sp,
+                        lineHeight = 36.sp
+                    ),
+                    maxLines = 2,
                     color = MissionColors.TextPrimary,
                     textAlign = TextAlign.Center
                 )
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(14.dp))
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(62.dp)
-                        .clip(RoundedCornerShape(16.dp))
+                        .height(58.dp)
+                        .clip(RoundedCornerShape(14.dp))
                         .background(MissionColors.CanvasObsidian)
                         .border(
                             1.5.dp,
@@ -100,18 +104,18 @@ fun MathMissionScreen(
                                 state.input.isNotEmpty() -> MissionColors.ElectricLime
                                 else -> MissionColors.BorderHairline
                             },
-                            RoundedCornerShape(16.dp)
+                            RoundedCornerShape(14.dp)
                         ),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = state.input.ifEmpty { "ENTER RESULT" },
+                        text = state.input.ifEmpty { "Type your answer" },
                         style = if (state.input.isEmpty()) {
-                            MissionTypography.SectionLabel
+                            MaterialTheme.typography.bodyLarge
                         } else {
-                            MissionTypography.ClockCard.copy(fontSize = 32.sp)
+                            MissionTypography.ClockCard.copy(fontSize = 30.sp)
                         },
-                        color = if (state.input.isEmpty()) MissionColors.TextMuted else MissionColors.ElectricLime
+                        color = if (state.input.isEmpty()) MissionColors.TextSecondary else MissionColors.ElectricLime
                     )
                 }
             }
@@ -170,12 +174,11 @@ fun MathMissionScreen(
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = "SUBMIT ANSWER",
+                    text = "Submit Answer",
                     style = MaterialTheme.typography.titleMedium.copy(
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 1.sp
+                        fontWeight = FontWeight.Bold
                     ),
-                    color = if (state.input.isNotEmpty()) MissionColors.CanvasObsidian else MissionColors.TextMuted
+                    color = if (state.input.isNotEmpty()) MissionColors.CanvasObsidian else MissionColors.TextSecondary
                 )
             }
         }

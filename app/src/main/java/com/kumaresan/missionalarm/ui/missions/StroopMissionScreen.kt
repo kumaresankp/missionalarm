@@ -65,7 +65,7 @@ fun StroopMissionScreen(
 
     Column(
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         TactileCard(
             modifier = Modifier
@@ -73,34 +73,34 @@ fun StroopMissionScreen(
                 .offset { IntOffset(shakeOffset.value.roundToInt(), 0) },
             isActive = true,
             accentGlowColor = if (state.wrongFeedback) MissionColors.SignalRed else MissionColors.ElectricLime,
-            shape = RoundedCornerShape(24.dp)
+            shape = RoundedCornerShape(22.dp)
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 28.dp),
+                    .padding(horizontal = 20.dp, vertical = 20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
-                    text = "TAP THE INK COLOR (IGNORE THE WORD)",
-                    style = MissionTypography.SectionLabel,
-                    color = if (state.wrongFeedback) MissionColors.SignalRed else MissionColors.TextSecondary
+                    text = "Tap the ink color, not the word",
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = if (state.wrongFeedback) MissionColors.SignalRed else MissionColors.TextPrimary
                 )
-                Spacer(modifier = Modifier.height(6.dp))
+                Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = if (state.wrongFeedback) {
-                        "-1 PENALTY • ${state.score} / ${state.targetRounds}"
+                        "-1 penalty · ${state.score} of ${state.targetRounds} solved"
                     } else {
-                        "PROGRESS: ${state.score} / ${state.targetRounds}"
+                        "${state.score} of ${state.targetRounds} solved"
                     },
                     style = MissionTypography.HardwareBadge,
                     color = if (state.wrongFeedback) MissionColors.SignalRed else MissionColors.ElectricLime
                 )
-                Spacer(modifier = Modifier.height(26.dp))
+                Spacer(modifier = Modifier.height(18.dp))
                 Text(
                     text = state.writtenWord.label,
                     style = MissionTypography.ClockHero.copy(
-                        fontSize = 48.sp,
+                        fontSize = 46.sp,
                         letterSpacing = 2.sp,
                         fontWeight = FontWeight.Black
                     ),
@@ -158,5 +158,11 @@ fun StroopMissionScreen(
                 }
             }
         }
+        Text(
+            text = "Trouble distinguishing colors? Use Emergency Dismiss below.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MissionColors.TextSecondary,
+            modifier = Modifier.align(Alignment.CenterHorizontally)
+        )
     }
 }

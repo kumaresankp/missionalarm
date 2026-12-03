@@ -62,7 +62,7 @@ fun DrumRollTimePicker(
     onPeriodChanged: (isPm: Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val itemHeight = 56.dp
+    val itemHeight = 48.dp
     val visibleCount = 5
     val wheelHeight = itemHeight * visibleCount
 
@@ -109,7 +109,7 @@ fun DrumRollTimePicker(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "TARGET WAKE TIME",
+                    text = "Alarm Time",
                     style = MissionTypography.SectionLabel,
                     color = MissionColors.TextSecondary
                 )

@@ -41,22 +41,22 @@ fun MissionBadge(
     modifier: Modifier = Modifier
 ) {
     val tint = if (isAlarmEnabled) MissionColors.ElectricLime else MissionColors.TextMuted
-    val bg = if (isAlarmEnabled) MissionColors.SurfaceElevatedHigh else MissionColors.CanvasObsidian
-    val border = if (isAlarmEnabled) MissionColors.BorderActive else MissionColors.BorderHairline
+    val bg = if (isAlarmEnabled) MissionColors.CanvasObsidian else MissionColors.CanvasObsidian
+    val border = MissionColors.BorderHairline
 
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(10.dp))
             .background(bg)
-            .border(1.dp, border, RoundedCornerShape(12.dp))
-            .padding(horizontal = 10.dp, vertical = 6.dp)
+            .border(1.dp, border, RoundedCornerShape(10.dp))
+            .padding(horizontal = 10.dp, vertical = 5.dp)
     ) {
         Icon(
             imageVector = missionIconFor(mission),
             contentDescription = MissionEngine.titleOf(mission),
             tint = tint,
-            modifier = Modifier.size(15.dp)
+            modifier = Modifier.size(14.dp)
         )
         Spacer(modifier = Modifier.width(6.dp))
         Text(
@@ -66,7 +66,9 @@ fun MissionBadge(
                 "${MissionEngine.shortNameOf(mission)} • ${MissionEngine.summaryOf(mission)}"
             },
             style = MissionTypography.HardwareBadge,
-            color = if (isAlarmEnabled) MissionColors.TextPrimary else MissionColors.TextMuted
+            color = if (isAlarmEnabled) MissionColors.TextPrimary else MissionColors.TextMuted,
+            maxLines = 1,
+            softWrap = false
         )
     }
 }

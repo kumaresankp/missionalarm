@@ -20,23 +20,28 @@ import com.kumaresan.missionalarm.ui.theme.MissionColors
 fun TactileCard(
     modifier: Modifier = Modifier,
     isActive: Boolean = false,
+    showGlow: Boolean = false,
     accentGlowColor: Color = MissionColors.ElectricLime,
-    shape: Shape = RoundedCornerShape(20.dp),
+    shape: Shape = RoundedCornerShape(18.dp),
     onClick: (() -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit
 ) {
     val borderColor = if (isActive) {
-        accentGlowColor.copy(alpha = 0.35f)
+        if (accentGlowColor == MissionColors.ElectricLime) {
+            MissionColors.BorderActive
+        } else {
+            accentGlowColor.copy(alpha = 0.45f)
+        }
     } else {
         MissionColors.BorderHairline
     }
 
-    val glowModifier = if (isActive) {
+    val glowModifier = if (isActive && showGlow) {
         Modifier.drawBehind {
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(
-                        accentGlowColor.copy(alpha = 0.11f),
+                        accentGlowColor.copy(alpha = 0.08f),
                         Color.Transparent
                     ),
                     center = Offset(size.width * 0.85f, size.height * 0.15f),

@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
@@ -115,7 +116,8 @@ fun AlarmRingScreen(
             .fillMaxSize()
             .background(MissionColors.CanvasObsidian)
             .safeDrawingPadding()
-            .padding(horizontal = 20.dp, vertical = 16.dp)
+            .imePadding()
+            .padding(horizontal = 20.dp, vertical = 14.dp)
     ) {
         if (!isCompleted) {
             Column(
@@ -188,38 +190,61 @@ fun AlarmRingScreen(
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = if (uiState.isDucked) "DUCKED 25%" else "VOL ${uiState.volumePercent}%",
+                                text = if (uiState.isDucked) "Quiet 25%" else "Vol ${uiState.volumePercent}%",
                                 style = MissionTypography.HardwareBadge.copy(fontWeight = FontWeight.Bold),
                                 color = badgeColor
                             )
                         }
                     }
 
-                    // Mission Progress Strip
+                    // Mission Progress Card
                     val chain = uiState.missionChain
-                    Row(
+                    val stepFraction = if (chain.currentStepTotal > 0) {
+                        (chain.currentStepDone.toFloat() / chain.currentStepTotal.toFloat()).coerceIn(0f, 1f)
+                    } else {
+                        0f
+                    }
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(14.dp))
                             .background(MissionColors.SurfaceElevated)
                             .border(1.dp, MissionColors.BorderHairline, RoundedCornerShape(14.dp))
                             .padding(horizontal = 14.dp, vertical = 10.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Text(
-                            text = "Mission ${chain.currentMissionIndex + 1} of ${chain.totalMissions} • ${chain.currentStepDone}/${chain.currentStepTotal} Solved",
-                            style = MissionTypography.HardwareBadge.copy(
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold
-                            ),
-                            color = MissionColors.TextPrimary
-                        )
-                        if (uiState.smartDuckingEnabled) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
                             Text(
-                                text = if (uiState.isDucked) "AUDIO DUCKED" else "4S IDLE = 100%",
-                                style = MissionTypography.SectionLabel,
-                                color = if (uiState.isDucked) MissionColors.ElectricLime else MissionColors.TextSecondary
+                                text = "Mission ${chain.currentMissionIndex + 1} of ${chain.totalMissions}",
+                                style = MissionTypography.HardwareBadge.copy(
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                ),
+                                color = MissionColors.TextPrimary
+                            )
+                            Text(
+                                text = "${chain.currentStepDone} of ${chain.currentStepTotal} solved",
+                                style = MissionTypography.HardwareBadge,
+                                color = MissionColors.TextSecondary
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(4.dp)
+                                .clip(CircleShape)
+                                .background(MissionColors.CanvasObsidian)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth(stepFraction)
+                                    .height(4.dp)
+                                    .clip(CircleShape)
+                                    .background(MissionColors.ElectricLime)
                             )
                         }
                     }

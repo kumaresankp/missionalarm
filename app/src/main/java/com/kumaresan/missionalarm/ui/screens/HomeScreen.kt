@@ -159,16 +159,14 @@ fun HomeScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
-            contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 96.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 10.dp, bottom = 108.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item(key = "header") {
                 DashboardHeader(
                     streakCount = uiState.streakCount,
-                    use24Hour = uiState.use24Hour,
                     permissionHealth = permissionHealth,
                     onOpenDrawer = onOpenDrawer,
-                    onToggle24Hour = { viewModel.toggle24HourFormat() },
                     onOpenPermissions = { showPermissionSheet = true }
                 )
             }
@@ -191,6 +189,7 @@ fun HomeScreen(
             }
 
             item(key = "section_header") {
+                val activeCount = uiState.alarms.count { it.isEnabled }
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -199,14 +198,14 @@ fun HomeScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "MISSION ALARMS",
+                        text = "My Alarms",
                         style = MissionTypography.SectionLabel,
-                        color = MissionColors.TextSecondary
+                        color = MissionColors.TextPrimary
                     )
                     Text(
-                        text = "${uiState.alarms.count { it.isEnabled }} ACTIVE / ${uiState.alarms.size} TOTAL",
+                        text = "$activeCount active · ${uiState.alarms.size} total",
                         style = MissionTypography.HardwareBadge,
-                        color = MissionColors.TextMuted
+                        color = MissionColors.TextSecondary
                     )
                 }
             }
@@ -215,7 +214,7 @@ fun HomeScreen(
                 item(key = "empty_state") {
                     TactileCard(
                         isActive = false,
-                        shape = RoundedCornerShape(20.dp),
+                        shape = RoundedCornerShape(18.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
@@ -225,26 +224,28 @@ fun HomeScreen(
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             Text(
-                                text = "NO ALARMS CONFIGURED",
-                                style = MissionTypography.SectionLabel,
-                                color = MissionColors.TextSecondary
+                                text = "No alarms yet",
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                                color = MissionColors.TextPrimary
                             )
-                            Spacer(modifier = Modifier.height(8.dp))
+                            Spacer(modifier = Modifier.height(6.dp))
                             Text(
-                                text = "Create your first wake-up mission with math, memory grid, retype, or Stroop challenges.",
+                                text = "Tap + below to create your first wake-up mission.",
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = MissionColors.TextMuted
+                                color = MissionColors.TextSecondary
                             )
                         }
                     }
                 }
             } else {
+                val nextAlarmId = uiState.nextAlarm?.first?.id
                 items(
                     items = uiState.alarms,
                     key = { it.id }
                 ) { alarm ->
                     SwipeableAlarmCard(
                         alarm = alarm,
+                        isNextUpcoming = alarm.isEnabled && alarm.id == nextAlarmId,
                         use24Hour = uiState.use24Hour,
                         onToggle = { enabled -> viewModel.toggleAlarm(alarm, enabled) },
                         onClick = { onEditAlarm(alarm.id) },
@@ -276,10 +277,8 @@ fun HomeScreen(
 @Composable
 private fun DashboardHeader(
     streakCount: Int,
-    use24Hour: Boolean,
     permissionHealth: PermissionHealthState,
     onOpenDrawer: () -> Unit,
-    onToggle24Hour: () -> Unit,
     onOpenPermissions: () -> Unit
 ) {
     val density = LocalDensity.current
@@ -288,7 +287,7 @@ private fun DashboardHeader(
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 4.dp)
+            .padding(vertical = 2.dp)
     ) {
         val availableWidthDp = maxWidth.value
         val useTwoRow = shouldUseTwoRowHeader(
@@ -298,16 +297,16 @@ private fun DashboardHeader(
         )
         val isCompactSingleRow = !useTwoRow && maxWidth < 380.dp
         val controlSpacing = if (isCompactSingleRow) 6.dp else 8.dp
-        val logoSize = if (isCompactSingleRow) 28.dp else 30.dp
+        val logoSize = if (isCompactSingleRow) 34.dp else 38.dp
         val logoGap = if (isCompactSingleRow) 8.dp else 10.dp
         val titleFontSize = when {
             useTwoRow -> 18.sp
-            maxWidth < 380.dp -> 16.sp
-            else -> 18.sp
+            maxWidth < 380.dp -> 17.sp
+            else -> 19.sp
         }
-        val subtitleFontSize = if (isCompactSingleRow) 8.5.sp else 9.sp
+        val subtitleFontSize = if (isCompactSingleRow) 9.sp else 9.5.sp
         val pillHeight = with(density) {
-            (20.dp + 14.sp.toDp()).coerceAtLeast(34.dp)
+            (20.dp + 14.sp.toDp()).coerceAtLeast(36.dp)
         }
 
         if (useTwoRow) {
@@ -336,10 +335,8 @@ private fun DashboardHeader(
                 ) {
                     HeaderControls(
                         streakCount = streakCount,
-                        use24Hour = use24Hour,
                         permissionHealth = permissionHealth,
                         pillHeight = pillHeight,
-                        onToggle24Hour = onToggle24Hour,
                         onOpenPermissions = onOpenPermissions
                     )
                 }
@@ -358,17 +355,15 @@ private fun DashboardHeader(
                     subtitleFontSize = subtitleFontSize,
                     modifier = Modifier.weight(1f)
                 )
-                Spacer(modifier = Modifier.width(10.dp))
+                Spacer(modifier = Modifier.width(8.dp))
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(controlSpacing)
                 ) {
                     HeaderControls(
                         streakCount = streakCount,
-                        use24Hour = use24Hour,
                         permissionHealth = permissionHealth,
                         pillHeight = pillHeight,
-                        onToggle24Hour = onToggle24Hour,
                         onOpenPermissions = onOpenPermissions
                     )
                 }
@@ -449,36 +444,12 @@ private fun DashboardBranding(
 @Composable
 private fun HeaderControls(
     streakCount: Int,
-    use24Hour: Boolean,
     permissionHealth: PermissionHealthState,
     pillHeight: Dp,
-    onToggle24Hour: () -> Unit,
     onOpenPermissions: () -> Unit
 ) {
     val safeStreak = streakCount.coerceAtLeast(0)
     val streakDescription = formatStreakAccessibilityLabel(safeStreak)
-    val timeFormatDescription = if (use24Hour) {
-        "24-hour time format, tap to switch to 12-hour"
-    } else {
-        "12-hour time format, tap to switch to 24-hour"
-    }
-
-    // 12H / 24H pill
-    HeaderControlPill(
-        pillHeight = pillHeight,
-        minPillWidth = 44.dp,
-        borderColor = MissionColors.BorderHairline,
-        contentDescription = timeFormatDescription,
-        onClick = onToggle24Hour
-    ) {
-        Text(
-            text = if (use24Hour) "24H" else "12H",
-            style = MissionTypography.HardwareBadge.copy(fontWeight = FontWeight.Bold),
-            color = MissionColors.TextSecondary,
-            maxLines = 1,
-            softWrap = false
-        )
-    }
 
     // Permission indicator pill
     HeaderControlPill(
@@ -600,14 +571,14 @@ internal fun shouldUseTwoRowHeader(
     fontScale: Float,
     streakCount: Int
 ): Boolean {
-    if (fontScale > 1.15f || availableWidthDp < 366f) return true
+    if (fontScale > 1.25f || availableWidthDp < 340f) return true
     val isCompactSingleRow = availableWidthDp < 380f
     val controlSpacing = if (isCompactSingleRow) 6f else 8f
     val menuWidthWithGap = 50f
-    val brandingWidth = if (isCompactSingleRow) 166f else 174f
+    val brandingWidth = if (isCompactSingleRow) 172f else 182f
     val streakDigits = streakCount.coerceAtLeast(0).toString().length
-    val controlsWidth = 44f + 42f + (36f + streakDigits * 8f) + (controlSpacing * 2f)
-    return (menuWidthWithGap + brandingWidth + 10f + controlsWidth) > availableWidthDp
+    val controlsWidth = 42f + (36f + streakDigits * 8f) + controlSpacing
+    return (menuWidthWithGap + brandingWidth + 8f + controlsWidth) > availableWidthDp
 }
 
 internal fun formatStreakAccessibilityLabel(streakCount: Int): String {
@@ -619,6 +590,7 @@ internal fun formatStreakAccessibilityLabel(streakCount: Int): String {
 @Composable
 private fun SwipeableAlarmCard(
     alarm: Alarm,
+    isNextUpcoming: Boolean,
     use24Hour: Boolean,
     onToggle: (Boolean) -> Unit,
     onClick: () -> Unit,
@@ -655,6 +627,7 @@ private fun SwipeableAlarmCard(
     ) {
         AlarmCardItem(
             alarm = alarm,
+            isNextUpcoming = isNextUpcoming,
             use24Hour = use24Hour,
             onToggle = onToggle,
             onClick = onClick
@@ -662,9 +635,11 @@ private fun SwipeableAlarmCard(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AlarmCardItem(
     alarm: Alarm,
+    isNextUpcoming: Boolean,
     use24Hour: Boolean,
     onToggle: (Boolean) -> Unit,
     onClick: () -> Unit
@@ -672,9 +647,10 @@ private fun AlarmCardItem(
     val (timeText, period) = AlarmTimeCalculator.formatTimeParts(alarm.hour, alarm.minute, use24Hour)
 
     TactileCard(
-        isActive = alarm.isEnabled,
+        isActive = isNextUpcoming,
+        showGlow = isNextUpcoming,
         onClick = onClick,
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(18.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(
@@ -766,8 +742,9 @@ private fun AlarmCardItem(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            Row(
+            FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 alarm.missions.forEach { mission ->

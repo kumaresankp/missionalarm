@@ -54,7 +54,7 @@ fun HardwareToggleSwitch(
         label = "borderColor"
     )
     val thumbOffset by animateDpAsState(
-        targetValue = if (checked) 24.dp else 0.dp,
+        targetValue = if (checked) 22.dp else 0.dp,
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioMediumBouncy,
             stiffness = Spring.StiffnessMedium
@@ -64,23 +64,11 @@ fun HardwareToggleSwitch(
 
     Box(
         modifier = modifier
-            .width(56.dp)
-            .height(32.dp)
-            .then(
-                if (checked) {
-                    Modifier.shadow(
-                        elevation = 10.dp,
-                        shape = RoundedCornerShape(16.dp),
-                        ambientColor = MissionColors.ElectricLime,
-                        spotColor = MissionColors.ElectricLime
-                    )
-                } else {
-                    Modifier
-                }
-            )
-            .clip(RoundedCornerShape(16.dp))
+            .width(52.dp)
+            .height(30.dp)
+            .clip(RoundedCornerShape(15.dp))
             .background(trackColor)
-            .border(1.dp, borderColor, RoundedCornerShape(16.dp))
+            .border(1.dp, borderColor, RoundedCornerShape(15.dp))
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
@@ -95,7 +83,7 @@ fun HardwareToggleSwitch(
         Box(
             modifier = Modifier
                 .offset(x = thumbOffset)
-                .size(24.dp)
+                .size(22.dp)
                 .clip(CircleShape)
                 .background(if (checked) MissionColors.CanvasObsidian else MissionColors.TextSecondary),
             contentAlignment = Alignment.Center
