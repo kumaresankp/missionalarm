@@ -26,6 +26,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.outlined.LocationOn
+import androidx.compose.material.icons.outlined.MailOutline
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -165,11 +166,69 @@ fun AboutDeveloperScreen(
             item(key = "connect_heading") {
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "CONNECT WITH ME",
+                    text = "Connect with Me",
                     style = MissionTypography.SectionLabel,
                     color = MissionColors.TextSecondary,
                     modifier = Modifier.padding(horizontal = 4.dp)
                 )
+            }
+
+            item(key = "developer_email_card") {
+                val shape = RoundedCornerShape(16.dp)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(shape)
+                        .background(MissionColors.SurfaceElevated)
+                        .border(1.dp, MissionColors.BorderHairline, shape)
+                        .clickable(role = Role.Button) {
+                            ExternalIntentHelper.openSupportEmail(
+                                context = context,
+                                email = DeveloperConfig.SUPPORT_EMAIL,
+                                subject = "AlarmDuty — Support",
+                                body = ""
+                            )
+                        }
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(MissionColors.ElectricLimeGlow)
+                            .border(1.dp, MissionColors.ElectricLime.copy(alpha = 0.35f), RoundedCornerShape(12.dp)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.MailOutline,
+                            contentDescription = null,
+                            tint = MissionColors.ElectricLime,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(14.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Developer Support",
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                            color = MissionColors.TextPrimary
+                        )
+                        Text(
+                            text = DeveloperConfig.SUPPORT_EMAIL,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MissionColors.ElectricLime,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
+                        contentDescription = "Send email",
+                        tint = MissionColors.TextSecondary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
             }
 
             items(

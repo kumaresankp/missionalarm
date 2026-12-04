@@ -1,6 +1,10 @@
 package com.kumaresan.missionalarm.ui.screens
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.os.Build
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -10,6 +14,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -23,36 +28,47 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.outlined.BugReport
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
-import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Lightbulb
+import androidx.compose.material.icons.outlined.MailOutline
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.kumaresan.missionalarm.config.DeveloperConfig
 import com.kumaresan.missionalarm.ui.components.IndustrialSubScreenScaffold
-import com.kumaresan.missionalarm.ui.components.TactileCard
 import com.kumaresan.missionalarm.ui.theme.MissionColors
 import com.kumaresan.missionalarm.ui.theme.MissionTypography
 import com.kumaresan.missionalarm.util.ExternalIntentHelper
+import kotlinx.coroutines.delay
+
+private enum class SupportOptionType {
+    BUG_REPORT,
+    FEATURE_REQUEST,
+    GENERAL_FEEDBACK
+}
 
 private data class SupportOptionModel(
     val icon: ImageVector,
     val title: String,
     val description: String,
     val emailSubject: String,
-    val isBugReport: Boolean = false
+    val type: SupportOptionType
 )
 
 @Composable
@@ -61,8 +77,15 @@ fun ContactUsScreen(
 ) {
     val context = LocalContext.current
     val appVersion = remember { ExternalIntentHelper.getAppVersionName(context) }
-    val emailConfigured = DeveloperConfig.isSupportEmailConfigured
     val supportEmail = DeveloperConfig.SUPPORT_EMAIL
+    var copiedJustNow by remember { mutableStateOf(false) }
+
+    LaunchedEffect(copiedJustNow) {
+        if (copiedJustNow) {
+            delay(2_000L)
+            copiedJustNow = false
+        }
+    }
 
     val supportOptions = remember {
         listOf(
@@ -71,19 +94,21 @@ fun ContactUsScreen(
                 title = "Report a Bug",
                 description = "Experiencing an issue with alarms or missions? Let me know.",
                 emailSubject = "AlarmDuty — Bug Report",
-                isBugReport = true
+                type = SupportOptionType.BUG_REPORT
             ),
             SupportOptionModel(
                 icon = Icons.Outlined.Lightbulb,
                 title = "Suggest a Feature",
                 description = "Have an idea to make AlarmDuty better?",
-                emailSubject = "AlarmDuty — Feature Request"
+                emailSubject = "AlarmDuty — Feature Request",
+                type = SupportOptionType.FEATURE_REQUEST
             ),
             SupportOptionModel(
                 icon = Icons.Outlined.ChatBubbleOutline,
                 title = "General Feedback",
                 description = "Share your experience or ask a question.",
-                emailSubject = "AlarmDuty — General Feedback"
+                emailSubject = "AlarmDuty — General Feedback",
+                type = SupportOptionType.GENERAL_FEEDBACK
             )
         )
     }
@@ -94,74 +119,46 @@ fun ContactUsScreen(
     ) { contentModifier ->
         LazyColumn(
             modifier = contentModifier.fillMaxSize(),
-            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 18.dp),
+            contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            item(key = "contact_header") {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 4.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Text(
-                        text = "Contact Us",
-                        style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
-                        color = MissionColors.TextPrimary
-                    )
-                    Text(
-                        text = "Have a question, suggestion or issue? I'd love to hear from you.",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MissionColors.TextSecondary
-                    )
-                }
+            item(key = "contact_intro") {
+                Text(
+                    text = "Have a question, suggestion, or issue? I'd love to hear from you.",
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MissionColors.TextSecondary,
+                    modifier = Modifier.padding(horizontal = 4.dp)
+                )
             }
 
-            if (!emailConfigured) {
-                item(key = "email_unconfigured_notice") {
-                    TactileCard(
-                        isActive = false,
-                        shape = RoundedCornerShape(16.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(14.dp),
-                            verticalAlignment = Alignment.Top
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Info,
-                                contentDescription = null,
-                                tint = MissionColors.AmberWarning,
-                                modifier = Modifier
-                                    .size(20.dp)
-                                    .padding(top = 2.dp)
-                            )
-                            Spacer(modifier = Modifier.width(10.dp))
-                            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                Text(
-                                    text = "SUPPORT EMAIL NOT CONFIGURED YET",
-                                    style = MissionTypography.SectionLabel,
-                                    color = MissionColors.AmberWarning
-                                )
-                                Text(
-                                    text = "Direct email actions are disabled until a support address is configured. You can reach out directly via any of the social channels below.",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MissionColors.TextSecondary
-                                )
-                            }
-                        }
+            item(key = "developer_support_email_card") {
+                DeveloperSupportEmailCard(
+                    email = supportEmail,
+                    copiedJustNow = copiedJustNow,
+                    onOpenEmail = {
+                        ExternalIntentHelper.openSupportEmail(
+                            context = context,
+                            email = supportEmail,
+                            subject = "AlarmDuty — Support",
+                            body = ""
+                        )
+                    },
+                    onCopyEmail = {
+                        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                        clipboard.setPrimaryClip(ClipData.newPlainText("Developer Support Email", supportEmail))
+                        copiedJustNow = true
+                        Toast.makeText(context, "Email copied to clipboard", Toast.LENGTH_SHORT).show()
                     }
-                }
+                )
             }
 
             item(key = "email_section_label") {
+                Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = "EMAIL SUPPORT",
+                    text = "Email Support",
                     style = MissionTypography.SectionLabel,
                     color = MissionColors.TextSecondary,
-                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
+                    modifier = Modifier.padding(horizontal = 4.dp)
                 )
             }
 
@@ -171,17 +168,15 @@ fun ContactUsScreen(
             ) { option ->
                 SupportOptionCard(
                     option = option,
-                    enabled = emailConfigured,
                     onClick = {
-                        val targetEmail = supportEmail?.takeIf { it.isNotBlank() } ?: return@SupportOptionCard
-                        val body = if (option.isBugReport) {
-                            buildBugReportTemplate(appVersion)
-                        } else {
-                            "Hi Kumaresan,\n\n"
+                        val body = when (option.type) {
+                            SupportOptionType.BUG_REPORT -> buildBugReportTemplate(appVersion)
+                            SupportOptionType.FEATURE_REQUEST -> buildFeatureRequestTemplate()
+                            SupportOptionType.GENERAL_FEEDBACK -> ""
                         }
                         ExternalIntentHelper.openSupportEmail(
                             context = context,
-                            email = targetEmail,
+                            email = supportEmail,
                             subject = option.emailSubject,
                             body = body
                         )
@@ -192,7 +187,7 @@ fun ContactUsScreen(
             item(key = "social_alt_label") {
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
-                    text = "REACH OUT VIA SOCIAL CHANNELS",
+                    text = "Connect with Me",
                     style = MissionTypography.SectionLabel,
                     color = MissionColors.TextSecondary,
                     modifier = Modifier.padding(horizontal = 4.dp)
@@ -213,24 +208,20 @@ fun ContactUsScreen(
 }
 
 @Composable
-private fun SupportOptionCard(
-    option: SupportOptionModel,
-    enabled: Boolean,
-    onClick: () -> Unit
+private fun DeveloperSupportEmailCard(
+    email: String,
+    copiedJustNow: Boolean,
+    onOpenEmail: () -> Unit,
+    onCopyEmail: () -> Unit
 ) {
     val shape = RoundedCornerShape(16.dp)
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .alpha(if (enabled) 1f else 0.58f)
             .clip(shape)
             .background(MissionColors.SurfaceElevated)
             .border(1.dp, MissionColors.BorderHairline, shape)
-            .clickable(
-                enabled = enabled,
-                role = Role.Button,
-                onClick = onClick
-            )
+            .clickable(role = Role.Button, onClick = onOpenEmail)
             .padding(16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -238,20 +229,14 @@ private fun SupportOptionCard(
             modifier = Modifier
                 .size(42.dp)
                 .clip(RoundedCornerShape(12.dp))
-                .background(
-                    if (enabled) MissionColors.ElectricLimeGlow else MissionColors.SurfaceElevatedHigh
-                )
-                .border(
-                    1.dp,
-                    if (enabled) MissionColors.ElectricLime.copy(alpha = 0.35f) else MissionColors.BorderHairline,
-                    RoundedCornerShape(12.dp)
-                ),
+                .background(MissionColors.ElectricLimeGlow)
+                .border(1.dp, MissionColors.ElectricLime.copy(alpha = 0.35f), RoundedCornerShape(12.dp)),
             contentAlignment = Alignment.Center
         ) {
             Icon(
-                imageVector = option.icon,
+                imageVector = Icons.Outlined.MailOutline,
                 contentDescription = null,
-                tint = if (enabled) MissionColors.ElectricLime else MissionColors.TextMuted,
+                tint = MissionColors.ElectricLime,
                 modifier = Modifier.size(20.dp)
             )
         }
@@ -259,31 +244,97 @@ private fun SupportOptionCard(
         Spacer(modifier = Modifier.width(14.dp))
 
         Column(modifier = Modifier.weight(1f)) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Text(
-                    text = option.title,
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                    color = MissionColors.TextPrimary
+            Text(
+                text = "Developer Support",
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                color = MissionColors.TextPrimary
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = email,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MissionColors.ElectricLime,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+
+        Spacer(modifier = Modifier.width(10.dp))
+
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .defaultMinSize(minHeight = 48.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(MissionColors.CanvasObsidian)
+                .border(
+                    1.dp,
+                    if (copiedJustNow) MissionColors.ElectricLime.copy(alpha = 0.55f) else MissionColors.BorderHairline,
+                    RoundedCornerShape(10.dp)
                 )
-                if (!enabled) {
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(MissionColors.CanvasObsidian)
-                            .border(1.dp, MissionColors.BorderHairline, RoundedCornerShape(6.dp))
-                            .padding(horizontal = 6.dp, vertical = 2.dp)
-                    ) {
-                        Text(
-                            text = "PENDING",
-                            style = MissionTypography.HardwareBadge.copy(fontSize = 9.sp),
-                            color = MissionColors.TextMuted
-                        )
-                    }
-                }
-            }
+                .clickable(role = Role.Button, onClick = onCopyEmail)
+                .padding(horizontal = 12.dp, vertical = 10.dp)
+        ) {
+            Icon(
+                imageVector = if (copiedJustNow) Icons.Outlined.Check else Icons.Outlined.ContentCopy,
+                contentDescription = if (copiedJustNow) "Copied" else "Copy email",
+                tint = if (copiedJustNow) MissionColors.ElectricLime else MissionColors.TextPrimary,
+                modifier = Modifier.size(16.dp)
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(
+                text = if (copiedJustNow) "Copied" else "Copy",
+                style = MissionTypography.HardwareBadge.copy(fontWeight = FontWeight.SemiBold),
+                color = if (copiedJustNow) MissionColors.ElectricLime else MissionColors.TextPrimary
+            )
+        }
+    }
+}
+
+@Composable
+private fun SupportOptionCard(
+    option: SupportOptionModel,
+    onClick: () -> Unit
+) {
+    val shape = RoundedCornerShape(16.dp)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(MissionColors.SurfaceElevated)
+            .border(1.dp, MissionColors.BorderHairline, shape)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(16.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .size(42.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(MissionColors.ElectricLimeGlow)
+                .border(
+                    1.dp,
+                    MissionColors.ElectricLime.copy(alpha = 0.35f),
+                    RoundedCornerShape(12.dp)
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = option.icon,
+                contentDescription = null,
+                tint = MissionColors.ElectricLime,
+                modifier = Modifier.size(20.dp)
+            )
+        }
+
+        Spacer(modifier = Modifier.width(14.dp))
+
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = option.title,
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                color = MissionColors.TextPrimary
+            )
             Spacer(modifier = Modifier.height(3.dp))
             Text(
                 text = option.description,
@@ -292,15 +343,13 @@ private fun SupportOptionCard(
             )
         }
 
-        if (enabled) {
-            Spacer(modifier = Modifier.width(8.dp))
-            Icon(
-                imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
-                contentDescription = "Compose email",
-                tint = MissionColors.TextSecondary,
-                modifier = Modifier.size(18.dp)
-            )
-        }
+        Spacer(modifier = Modifier.width(8.dp))
+        Icon(
+            imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
+            contentDescription = "Compose email",
+            tint = MissionColors.TextSecondary,
+            modifier = Modifier.size(18.dp)
+        )
     }
 }
 
@@ -313,10 +362,20 @@ private fun buildBugReportTemplate(appVersion: String): String {
         appendLine("Device Manufacturer: ${Build.MANUFACTURER}")
         appendLine("Device Model: ${Build.MODEL}")
         appendLine()
-        appendLine("Description of the issue:")
+        appendLine("Issue description:")
         appendLine("- ")
         appendLine()
-        appendLine("Steps to reproduce the issue:")
+        appendLine("Steps to reproduce:")
         appendLine("1. ")
+    }
+}
+
+private fun buildFeatureRequestTemplate(): String {
+    return buildString {
+        appendLine("Feature idea:")
+        appendLine("- ")
+        appendLine()
+        appendLine("How it would help:")
+        appendLine("- ")
     }
 }

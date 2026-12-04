@@ -87,7 +87,7 @@ fun PrivacyPolicyScreen(
                 code = "04",
                 title = "External Links & Support Actions",
                 points = listOf(
-                    "Social links, Share App, and optional email support actions open external apps or your browser using native Android intents outside AlarmDuty.",
+                    "Social links, Share App, and email support actions (${DeveloperConfig.SUPPORT_EMAIL}) open external apps or your browser using native Android intents outside AlarmDuty.",
                     "Bug report templates are only prepared for your review inside your chosen email app; nothing is transmitted automatically without your action.",
                     "Any external service or website you choose to open is governed by its own terms and privacy practices."
                 )

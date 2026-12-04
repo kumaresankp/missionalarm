@@ -36,13 +36,12 @@ object DeveloperConfig {
     const val LINKEDIN_URL = "https://linkedin.com/in/kumaresankp21"
     const val X_URL = "https://x.com/kumaresankp21"
 
-    // Release configuration (leave null until officially configured)
-    val SUPPORT_EMAIL: String? = null
+    const val SUPPORT_EMAIL: String = "kumaresakp21@gmail.com"
     val PLAY_STORE_URL: String? = null
     val PRIVACY_POLICY_URL: String? = null
 
     val isSupportEmailConfigured: Boolean
-        get() = !SUPPORT_EMAIL.isNullOrBlank()
+        get() = SUPPORT_EMAIL.isNotBlank()
 
     val isPlayStoreConfigured: Boolean
         get() = !PLAY_STORE_URL.isNullOrBlank()
