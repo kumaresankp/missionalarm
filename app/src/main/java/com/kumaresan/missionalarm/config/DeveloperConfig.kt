@@ -36,7 +36,7 @@ object DeveloperConfig {
     const val LINKEDIN_URL = "https://linkedin.com/in/kumaresankp21"
     const val X_URL = "https://x.com/kumaresankp21"
 
-    const val SUPPORT_EMAIL: String = "kumaresakp21@gmail.com"
+    const val SUPPORT_EMAIL: String = "kumaresankp21@gmail.com"
     val PLAY_STORE_URL: String? = null
     val PRIVACY_POLICY_URL: String? = null
 
